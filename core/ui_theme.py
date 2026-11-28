@@ -270,6 +270,51 @@ def apply_custom_theme() -> None:
         [data-testid="stAlert"] { border-radius: 9px !important; }
         hr { border-color: var(--z-border) !important; }
 
+
+        /* Final sidebar overrides: labels must stay light on the dark rail. */
+        [data-testid="stSidebar"] [data-testid="stWidgetLabel"],
+        [data-testid="stSidebar"] [data-testid="stWidgetLabel"] *,
+        [data-testid="stSidebar"] label,
+        [data-testid="stSidebar"] [data-testid="stMarkdownContainer"],
+        [data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p,
+        [data-testid="stSidebar"] [data-testid="stCaptionContainer"],
+        [data-testid="stSidebar"] [data-testid="stCaptionContainer"] * {
+            color: #fffdf7 !important;
+            -webkit-text-fill-color: #fffdf7 !important;
+        }
+        [data-testid="stSidebar"] [data-testid="stCaptionContainer"] * {
+            color: #d8e5dc !important;
+            -webkit-text-fill-color: #d8e5dc !important;
+        }
+        [data-testid="stSidebar"] [data-testid="stImage"] img {
+            max-height: 76px;
+            width: auto;
+            object-fit: contain;
+            margin: 0 auto .35rem;
+        }
+        [data-testid="stSidebar"] [data-testid="stSidebarNav"] {
+            padding-top: .35rem;
+        }
+        [data-testid="stSidebar"] nav a {
+            min-height: 2.55rem;
+            padding: .45rem .7rem;
+            border-radius: 9px;
+            font-weight: 600;
+        }
+        [data-testid="stSidebar"] nav a[aria-current="page"] {
+            background: rgba(255,255,255,.16) !important;
+            border-right: 3px solid var(--z-brass);
+        }
+        .app-footer {
+            margin-top: 2.5rem;
+            padding: 1rem .5rem;
+            border-top: 1px solid var(--z-border);
+            color: var(--z-muted);
+            text-align: center;
+            font-size: .8rem;
+            line-height: 1.8;
+        }
+
         #MainMenu, footer { visibility: hidden; }
         @media (prefers-reduced-motion: reduce) {
             *, *::before, *::after {
