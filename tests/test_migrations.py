@@ -1,5 +1,6 @@
 """Real SQLite tests for transactional schema migrations."""
 import sqlite3
+from pathlib import Path
 
 import pytest
 
@@ -95,8 +96,6 @@ def test_migrations_require_existing_application_schema(tmp_path):
     conn = sqlite3.connect(":memory:")
     try:
         with pytest.raises(sqlite3.OperationalError):
-            apply_migrations(conn, Database.__module__ and (
-                __import__("pathlib").Path(__file__).resolve().parents[1] / "migrations"
-            ))
+            apply_migrations(conn, Path(__file__).resolve().parents[1] / "migrations")
     finally:
         conn.close()
