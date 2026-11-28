@@ -121,7 +121,7 @@ with st.sidebar:
         logout()
         st.rerun()
     st.markdown(
-        "<div style='text-align:center; margin-top:34px; color:#94a3b8; "
+        "<div style='text-align:center; margin-top:34px; color:#d8e5dc; "
         "font-size:12px; line-height:1.8'>"
         "AICompanyOS · v0.5.0 Ultra-Fast<br>"
         "© 2026 Abderrahim Stifa<br>"
@@ -134,7 +134,7 @@ navigation.run()
 # 5. Main-page copyright footer, rendered after the selected page content.
 st.markdown(
     "<div style='text-align:center; margin-top:42px; padding:16px 8px; "
-    "border-top:1px solid rgba(148,163,184,.25); color:#94a3b8; "
+    "border-top:1px solid rgba(148,163,184,.25); color:#586b64; "
     "font-size:12px; line-height:1.9'>"
     "AICompanyOS · © 2026 Abderrahim Stifa<br>"
     "All rights reserved.</div>",
