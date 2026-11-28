@@ -502,16 +502,16 @@ def page_projects(company: Company) -> None:
                 st.rerun()
 
 
-@st.dialog("تأكيد الحذف")
+@st.dialog("تأكيد نقل المهمة إلى المحذوفات")
 def confirm_delete_dialog(company: Company, task_id: int, user_name: str) -> None:
-    st.warning("سيتم حذف المهمة نهائياً. لا يمكن التراجع عن هذه العملية.")
+    st.warning("سيتم نقل المهمة إلى المحذوفات. ستبقى بياناتها وروابطها المالية وموافقات الوكلاء محفوظة، ويمكن استعادتها لاحقاً.")
     col_confirm, col_cancel = st.columns(2)
     with col_confirm:
         if st.button("نعم، احذف المهمة", type="primary", key="confirm_task_delete"):
             try:
-                company.delete_task(task_id, user_name=user_name)
+                company.soft_delete_task(task_id, user_name=user_name)
                 invalidate_task_caches()
-                notify_and_refresh("تم حذف المهمة وتسجيل العملية.")
+                notify_and_refresh("تم نقل المهمة إلى المحذوفات وتسجيل العملية.")
             except (LookupError, ValueError) as exc:
                 fail(exc)
     with col_cancel:
@@ -593,7 +593,7 @@ def page_tasks(company: Company) -> None:
         "created_at": "تاريخ الإنشاء",
     }, {"status": TASK_AR, "agent": AGENT_AR})
 
-    tab_create, tab_update, tab_delete = st.tabs(["إضافة مهمة", "تعديل / إسناد", "حذف مهمة"])
+    tab_create, tab_update, tab_delete, tab_restore = st.tabs(["إضافة مهمة", "تعديل / إسناد", "نقل إلى المحذوفات", "استعادة مهمة"])
     with tab_create:
         st.subheader("التحليل الذكي قبل إنشاء المهمة")
         with st.form("task_analysis_form"):
@@ -799,10 +799,37 @@ def page_tasks(company: Company) -> None:
         else:
             delete_options = {f"#{item['id']} — {item['title']}": item["id"] for item in tasks}
             delete_label = st.selectbox("المهمة المراد حذفها", list(delete_options), key="task_delete_choice")
-            if st.button("حذف المهمة", type="primary", key="open_task_delete_dialog"):
+            if st.button("نقل المهمة إلى المحذوفات", type="primary", key="open_task_delete_dialog"):
                 confirm_delete_dialog(company, delete_options[delete_label], user_name)
 
-    st.caption("كل عمليات الإنشاء والتعديل والحذف تسجل المستخدم والكيان ورقم المهمة في سجل الأنشطة.")
+    with tab_restore:
+        deleted_tasks = company.db.list_deleted_tasks()
+        if not deleted_tasks:
+            st.info("لا توجد مهام في المحذوفات.")
+        else:
+            deleted_options = {
+                f"#{item['id']} — {item['title']} · {item.get('deleted_at', '')}": item["id"]
+                for item in deleted_tasks
+            }
+            restore_label = st.selectbox(
+                "اختر المهمة المراد استعادتها", list(deleted_options), key="task_restore_choice"
+            )
+            selected_deleted = next(
+                item for item in deleted_tasks if item["id"] == deleted_options[restore_label]
+            )
+            st.caption(
+                f"حُذفت بواسطة: {selected_deleted.get('deleted_by') or 'غير محدد'} · "
+                "الاستعادة تحتفظ بالعميل والمشروع والبيانات المالية المرتبطة."
+            )
+            if st.button("استعادة المهمة", type="primary", key="restore_task_button"):
+                try:
+                    company.restore_task(selected_deleted["id"], user_name=user_name)
+                    invalidate_task_caches()
+                    notify_and_refresh("تمت استعادة المهمة بنجاح.")
+                except (LookupError, ValueError, ValidationError) as exc:
+                    fail(exc)
+
+    st.caption("كل عمليات الإنشاء والتعديل والنقل إلى المحذوفات والاستعادة تسجل المستخدم والكيان في سجل التدقيق.")
 
 def page_finance(company: Company) -> None:
     st.header("💰 الحسابات")
