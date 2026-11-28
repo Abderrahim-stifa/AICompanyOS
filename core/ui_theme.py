@@ -15,8 +15,8 @@ def apply_custom_theme() -> None:
             --z-bg: #f7f3e9;
             --z-surface: #fffdf8;
             --z-surface-soft: #eee8da;
-            --z-ink: #243832;
-            --z-muted: #465a52; /* stronger text contrast on ivory surfaces */
+            --z-ink: #17231f; /* near-black ink for low-vision readability */
+            --z-muted: #34443d; /* high-contrast secondary text */
             --z-green: #176b62;
             --z-green-deep: #123f3a;
             --z-green-hover: #0e554d;
@@ -25,7 +25,7 @@ def apply_custom_theme() -> None:
             --z-terracotta: #a95c43;
             --z-brass: #b38a45;
             --z-border: #d8cfbd;
-            --z-focus: #245c8f;
+            --z-focus: #004f9e;
         }
 
         html, body, .stApp, [data-testid="stSidebar"],
@@ -120,7 +120,37 @@ def apply_custom_theme() -> None:
         .stApp small {
             color: var(--z-muted) !important;
         }
-        .stApp a { color: var(--z-blue) !important; }
+        /* High-contrast reading layer: avoid pale grey text on ivory surfaces. */
+        .stApp [data-testid="stMarkdownContainer"] p,
+        .stApp [data-testid="stMarkdownContainer"] li,
+        .stApp [data-testid="stWidgetLabel"] *,
+        .stApp [data-testid="stMetricLabel"],
+        .stApp [data-testid="stMetricDelta"],
+        .stApp [data-testid="stCaptionContainer"],
+        .stApp [data-testid="stCaptionContainer"] *,
+        .stApp small,
+        .stApp [data-testid="stDataFrame"] *,
+        .stApp [data-testid="stTable"] * {
+            color: var(--z-ink) !important;
+            -webkit-text-fill-color: var(--z-ink) !important;
+        }
+        .stApp [data-testid="stCaptionContainer"],
+        .stApp [data-testid="stCaptionContainer"] * {
+            color: var(--z-muted) !important;
+            -webkit-text-fill-color: var(--z-muted) !important;
+        }
+        .stApp input::placeholder,
+        .stApp textarea::placeholder {
+            color: #46554e !important;
+            -webkit-text-fill-color: #46554e !important;
+            opacity: 1 !important;
+        }
+        /* Plotly SVG labels and axes must remain legible against chart surfaces. */
+        .stApp [data-testid="stPlotlyChart"] svg text {
+            fill: #17231f !important;
+            color: #17231f !important;
+        }
+        .stApp a { color: #064f86 !important; }
         .stApp a:hover { color: var(--z-terracotta) !important; }
 
         /* Inputs: light surface + dark text, including placeholders and calendar fields. */
