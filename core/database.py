@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from .logs import get_logger
+from .migrations import apply_migrations
 from .validator import TASK_STATUSES, ValidationError
 
 log = get_logger("database")
@@ -263,6 +264,9 @@ class Database:
                 "INSERT OR IGNORE INTO agents (name, role, specialty) VALUES (?, ?, ?)",
                 DEFAULT_AGENTS,
             )
+            # Apply versioned, checksum-verified SQL only after the legacy schema
+            # and its additive compatibility columns are present.
+            apply_migrations(conn)
         log.info("database ready at %s", self.path)
 
     # ---- tasks ----
