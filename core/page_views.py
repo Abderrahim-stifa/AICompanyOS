@@ -67,10 +67,10 @@ h1 { font-weight: 800; letter-spacing: -.4px; }
 .brand-header {
     display: flex;
     align-items: center;
-    gap: 16px;
+    gap: 12px;
     direction: ltr;
     margin: 0 0 8px;
-    padding: 12px 18px;
+    padding: 9px 16px;
     border: 1px solid #b38a45;
     border-radius: 14px;
     background: linear-gradient(110deg, #123f3a, #176b62);
@@ -79,14 +79,14 @@ h1 { font-weight: 800; letter-spacing: -.4px; }
 .brand-name {
     font-family: 'Cairo', sans-serif;
     font-weight: 800;
-    font-size: clamp(1.7rem, 4vw, 2.7rem);
+    font-size: clamp(1.35rem, 2.4vw, 1.85rem);
     color: #fffdf8;
     letter-spacing: -1px;
 }
 .brand-tagline {
     color: #e8eee6;
-    font-size: .95rem;
-    margin-top: -4px;
+    font-size: .82rem;
+    margin-top: -2px;
 }
 .brand-accent {
     height: 3px;
