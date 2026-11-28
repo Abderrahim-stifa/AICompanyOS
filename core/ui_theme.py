@@ -16,7 +16,7 @@ def apply_custom_theme() -> None:
             --z-surface: #fffdf8;
             --z-surface-soft: #eee8da;
             --z-ink: #243832;
-            --z-muted: #586b64;
+            --z-muted: #465a52; /* stronger text contrast on ivory surfaces */
             --z-green: #176b62;
             --z-green-deep: #123f3a;
             --z-green-hover: #0e554d;
@@ -83,6 +83,21 @@ def apply_custom_theme() -> None:
             color: #fffdf7 !important;
             background: rgba(255,255,255,.13) !important;
             border-right: 3px solid var(--z-brass);
+        }
+        /* Navigation icons use explicit brass contrast and stable sizing. */
+        [data-testid="stSidebar"] [data-testid="stSidebarNav"] svg,
+        [data-testid="stSidebar"] [data-testid="stSidebarNav"] [data-testid="stIconMaterial"],
+        [data-testid="stSidebar"] [data-testid="stSidebarNav"] span[aria-hidden="true"] {
+            color: #e8c77e !important;
+            fill: #e8c77e !important;
+            -webkit-text-fill-color: #e8c77e !important;
+            opacity: 1 !important;
+            visibility: visible !important;
+            flex-shrink: 0 !important;
+        }
+        [data-testid="stSidebar"] [data-testid="stSidebarNav"] svg {
+            width: 1.15rem !important;
+            height: 1.15rem !important;
         }
         [data-testid="stSidebar"] nav a:hover {
             background: rgba(255,255,255,.09) !important;
