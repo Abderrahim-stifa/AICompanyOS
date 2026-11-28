@@ -146,7 +146,7 @@ def apply_custom_theme() -> None:
         }
         .stApp input::placeholder, .stApp textarea::placeholder {
             color: #46564e !important;
-            -webkit-text-fill-color: #687970 !important;
+            -webkit-text-fill-color: #46564e !important;
             opacity: 1 !important;
         }
         .stApp [data-baseweb="select"] > div {
@@ -307,8 +307,8 @@ def apply_custom_theme() -> None:
             -webkit-text-fill-color: #fffdf7 !important;
         }
         [data-testid="stSidebar"] [data-testid="stCaptionContainer"] * {
-            color: #d8e5dc !important;
-            -webkit-text-fill-color: #d8e5dc !important;
+            color: #eef5f0 !important;
+            -webkit-text-fill-color: #eef5f0 !important;
         }
         [data-testid="stSidebar"] [data-testid="stImage"] img {
             max-height: 76px;
