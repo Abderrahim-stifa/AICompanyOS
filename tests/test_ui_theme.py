@@ -81,3 +81,23 @@ def test_logo_uses_the_shared_emerald_and_brass_palette():
     assert "#b38a45" in logo
     assert "#ff4d86" not in logo
     assert "#a88bd0" not in logo
+
+
+def test_page_brand_banner_uses_zellij_mark_not_legacy_pink_robot():
+    page_views = (Path(__file__).resolve().parents[1] / "core" / "page_views.py").read_text(
+        encoding="utf-8"
+    )
+    assert 'aria-label="AICompanyOS geometric zellij logo"' in page_views
+    assert 'stroke="#b38a45"' in page_views
+    assert 'fill="#123f3a"' in page_views
+    assert "#ff4d86" not in page_views
+    assert "#a88bd0" not in page_views
+
+
+def test_center_texture_is_subtle_for_readability():
+    with patch("core.ui_theme.st.markdown") as markdown:
+        apply_custom_theme()
+
+    css = markdown.call_args.args[0]
+    assert "stroke-opacity='.035'" in css
+    assert "stroke-opacity='.075'" not in css
