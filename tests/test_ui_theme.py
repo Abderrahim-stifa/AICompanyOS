@@ -101,3 +101,27 @@ def test_center_texture_is_subtle_for_readability():
     css = markdown.call_args.args[0]
     assert "stroke-opacity='.035'" in css
     assert "stroke-opacity='.075'" not in css
+
+
+
+def test_dashboard_text_uses_stronger_contrast_and_sidebar_icons_are_explicitly_visible():
+    with patch("core.ui_theme.st.markdown") as markdown:
+        apply_custom_theme()
+
+    css = markdown.call_args.args[0]
+    assert "--z-muted: #465a52" in css
+    assert '[data-testid="stSidebar"] [data-testid="stSidebarNav"] svg' in css
+    assert "fill: #e8c77e !important" in css
+    assert "visibility: visible !important" in css
+
+
+def test_navigation_uses_material_icons_instead_of_platform_dependent_emoji():
+    app_source = (Path(__file__).resolve().parents[1] / "app.py").read_text(encoding="utf-8")
+    expected_icons = (
+        ":material/dashboard:", ":material/groups:", ":material/folder:",
+        ":material/task_alt:", ":material/smart_toy:", ":material/psychology:",
+        ":material/hub:", ":material/inventory_2:", ":material/fact_check:",
+        ":material/payments:", ":material/history:", ":material/settings:",
+    )
+    for icon in expected_icons:
+        assert icon in app_source
