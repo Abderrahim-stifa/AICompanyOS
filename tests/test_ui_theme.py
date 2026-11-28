@@ -16,7 +16,7 @@ def test_theme_defines_separate_primary_secondary_and_sidebar_button_contrast():
     assert '[data-testid="stSidebar"] button[kind="secondary"]' in css
     assert "--z-bg: #f7f3e9" in css
     assert "--z-surface: #fffdf8" in css
-    assert "--z-ink: #243832" in css
+    assert "--z-ink: #17211e" in css
     assert "--z-green-deep: #123f3a" in css
 
 
