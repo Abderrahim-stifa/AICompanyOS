@@ -31,6 +31,8 @@ CREATE TABLE IF NOT EXISTS tasks (
     result      TEXT,
     assigned_at TEXT,
     completed_at TEXT,
+    deleted_at  TEXT,
+    deleted_by  TEXT,
     client_id   INTEGER REFERENCES clients(id) ON DELETE SET NULL,
     project_id  INTEGER REFERENCES projects(id) ON DELETE SET NULL
 );
@@ -235,6 +237,8 @@ class Database:
                 ("result", "TEXT"),
                 ("assigned_at", "TEXT"),
                 ("completed_at", "TEXT"),
+                ("deleted_at", "TEXT"),
+                ("deleted_by", "TEXT"),
                 ("client_id", "INTEGER REFERENCES clients(id) ON DELETE SET NULL"),
                 ("project_id", "INTEGER REFERENCES projects(id) ON DELETE SET NULL"),
             ):
@@ -251,6 +255,7 @@ class Database:
             ):
                 if column not in log_columns:
                     conn.execute(f"ALTER TABLE activity_logs ADD COLUMN {column} {declaration}")
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_tasks_deleted_at ON tasks(deleted_at)")
             conn.execute("CREATE INDEX IF NOT EXISTS idx_tasks_role_agent ON tasks(role_agent_key)")
             conn.execute("CREATE INDEX IF NOT EXISTS idx_tasks_client ON tasks(client_id)")
             conn.execute("CREATE INDEX IF NOT EXISTS idx_tasks_project ON tasks(project_id)")
@@ -540,11 +545,17 @@ class Database:
             raise LookupError(f"task #{task_id} not found")
         return dict(row)
 
-    def list_tasks(self, status: str | None = None) -> list[dict]:
-        query, params = "SELECT * FROM tasks", ()
+    def list_tasks(self, status: str | None = None, *, include_deleted: bool = False) -> list[dict]:
+        """List active tasks by default; deleted records require explicit opt-in."""
+        clauses, params = [], []
+        if not include_deleted:
+            clauses.append("deleted_at IS NULL")
         if status:
-            query += " WHERE status = ?"
-            params = (status,)
+            clauses.append("status = ?")
+            params.append(status)
+        query = "SELECT * FROM tasks"
+        if clauses:
+            query += " WHERE " + " AND ".join(clauses)
         query += " ORDER BY id DESC"
         with self.connect() as conn:
             return [dict(r) for r in conn.execute(query, params)]
@@ -600,6 +611,54 @@ class Database:
         log.info("task #%s updated", task_id)
         return new_values
 
+    def soft_delete_task(self, task_id: int, user_name: str = "system") -> dict:
+        """Move a task to the recoverable deleted state without unlinking any records."""
+        now = _now()
+        with self.connect(immediate=True) as conn:
+            row = conn.execute("SELECT * FROM tasks WHERE id = ?", (task_id,)).fetchone()
+            if row is None:
+                raise LookupError(f"task #{task_id} not found")
+            old = dict(row)
+            if old.get("deleted_at") is not None:
+                raise ValidationError("المهمة محذوفة بالفعل.")
+            conn.execute(
+                "UPDATE tasks SET deleted_at = ?, deleted_by = ?, updated_at = ? WHERE id = ?",
+                (now, user_name, now, task_id),
+            )
+            new = dict(conn.execute("SELECT * FROM tasks WHERE id = ?", (task_id,)).fetchone())
+            _audit(conn, "DELETE", "TASK", task_id, user_name,
+                   f"نقل المهمة إلى المحذوفات: {old['title']}", old=old, new=new)
+        log.info("task #%s moved to deleted tasks", task_id)
+        return new
+
+    def restore_task(self, task_id: int, user_name: str = "system") -> dict:
+        """Restore a soft-deleted task; all original relationships remain intact."""
+        now = _now()
+        with self.connect(immediate=True) as conn:
+            row = conn.execute("SELECT * FROM tasks WHERE id = ?", (task_id,)).fetchone()
+            if row is None:
+                raise LookupError(f"task #{task_id} not found")
+            old = dict(row)
+            if old.get("deleted_at") is None:
+                raise ValidationError("المهمة ليست ضمن المحذوفات.")
+            conn.execute(
+                "UPDATE tasks SET deleted_at = NULL, deleted_by = NULL, updated_at = ? WHERE id = ?",
+                (now, task_id),
+            )
+            new = dict(conn.execute("SELECT * FROM tasks WHERE id = ?", (task_id,)).fetchone())
+            _audit(conn, "RESTORE", "TASK", task_id, user_name,
+                   f"استعادة المهمة: {old['title']}", old=old, new=new)
+        log.info("task #%s restored", task_id)
+        return new
+
+    def list_deleted_tasks(self) -> list[dict]:
+        """Return only tasks currently in the recoverable deleted state."""
+        with self.connect() as conn:
+            rows = conn.execute(
+                "SELECT * FROM tasks WHERE deleted_at IS NOT NULL ORDER BY deleted_at DESC, id DESC"
+            ).fetchall()
+        return [dict(row) for row in rows]
+
     def delete_task(self, task_id: int, user_name: str = "system") -> None:
         with self.connect() as conn:
             row = conn.execute("SELECT * FROM tasks WHERE id = ?", (task_id,)).fetchone()
@@ -646,14 +705,15 @@ class Database:
             conn.execute("DELETE FROM tasks WHERE id = ?", (task_id,))
         log.info("task #%s deleted", task_id)
 
-    def get_tasks(self) -> list[dict]:
-        """Return tasks with the legacy pipeline agent display name."""
+    def get_tasks(self, *, include_deleted: bool = False) -> list[dict]:
+        """Return active tasks with the legacy pipeline agent display name by default."""
+        query = """SELECT t.*, a.name AS agent_name
+                   FROM tasks t LEFT JOIN agents a ON t.agent = a.name"""
+        if not include_deleted:
+            query += " WHERE t.deleted_at IS NULL"
+        query += " ORDER BY t.id DESC"
         with self.connect() as conn:
-            rows = conn.execute(
-                """SELECT t.*, a.name AS agent_name
-                   FROM tasks t LEFT JOIN agents a ON t.agent = a.name
-                   ORDER BY t.id DESC"""
-            ).fetchall()
+            rows = conn.execute(query).fetchall()
         return [dict(row) for row in rows]
 
     def add_system_log(self, action: str, details: str = "", *,
