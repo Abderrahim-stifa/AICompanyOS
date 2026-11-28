@@ -62,6 +62,16 @@ class Company:
     def delete_task(self, task_id, user_name: str = "system") -> None:
         return self.task_service.delete_task(task_id, user_name=user_name)
 
+    def soft_delete_task(self, task_id, user_name: str = "system") -> dict:
+        task_id = clean_id(task_id, "task id")
+        user_name = clean_text(user_name, "user_name", max_len=100)
+        return self.db.soft_delete_task(task_id, user_name=user_name)
+
+    def restore_task(self, task_id, user_name: str = "system") -> dict:
+        task_id = clean_id(task_id, "task id")
+        user_name = clean_text(user_name, "user_name", max_len=100)
+        return self.db.restore_task(task_id, user_name=user_name)
+
     def assign_role_agent(self, task_id, agent_key: str, user_name: str = "system") -> dict:
         task_id = clean_id(task_id, "task id")
         agent_key = clean_text(agent_key, "agent key", max_len=80)
