@@ -14,7 +14,7 @@ from core.ui_theme import apply_custom_theme
 
 st.set_page_config(
     page_title="AICompanyOS",
-    page_icon=":material/smart_toy:",
+    page_icon="🤖",
     layout="wide",
     initial_sidebar_state="expanded",
 )
@@ -32,27 +32,27 @@ backup_mod.auto_backup_if_needed(company.settings.db_path, company.settings.back
 navigation = st.navigation(
     {
         "الرئيسية": [
-            st.Page("pages/dashboard.py", title="لوحة التحكم", icon=":material/dashboard:", default=True),
+            st.Page("pages/dashboard.py", title="لوحة التحكم", icon="📊", default=True),
         ],
         "إدارة الشركة": [
-            st.Page("pages/clients.py", title="العملاء", icon=":material/groups:"),
-            st.Page("pages/projects.py", title="المشاريع", icon=":material/folder:"),
-            st.Page("pages/tasks.py", title="المهام", icon=":material/task_alt:"),
+            st.Page("pages/clients.py", title="العملاء", icon="👥"),
+            st.Page("pages/projects.py", title="المشاريع", icon="📂"),
+            st.Page("pages/tasks.py", title="المهام", icon="✅"),
         ],
         "الذكاء الاصطناعي": [
-            st.Page("pages/agents.py", title="الوكلاء", icon=":material/smart_toy:"),
-            st.Page("pages/role_agents.py", title="الوكلاء السبعة", icon=":material/psychology:"),
-            st.Page("pages/request_planner.py", title="الطلبات متعددة التخصصات", icon=":material/hub:"),
-            st.Page("pages/deliverables.py", title="مساحات العمل والمخرجات", icon=":material/inventory_2:"),
-            st.Page("pages/agent_runs.py", title="موافقات تشغيل الوكلاء", icon=":material/fact_check:"),
+            st.Page("pages/agents.py", title="الوكلاء", icon="🤖"),
+            st.Page("pages/role_agents.py", title="الوكلاء السبعة", icon="🧠"),
+            st.Page("pages/request_planner.py", title="الطلبات متعددة التخصصات", icon="🧩"),
+            st.Page("pages/deliverables.py", title="مساحات العمل والمخرجات", icon="📦"),
+            st.Page("pages/agent_runs.py", title="موافقات تشغيل الوكلاء", icon="🧾"),
         ],
         "المالية والسجلات": [
-            st.Page("pages/finance.py", title="الحسابات", icon=":material/payments:"),
-            st.Page("pages/logs.py", title="سجل الأنشطة", icon=":material/history:"),
-            st.Page("pages/audit.py", title="سجل التعديلات", icon=":material/fact_check:"),
+            st.Page("pages/finance.py", title="الحسابات", icon="💰"),
+            st.Page("pages/logs.py", title="سجل الأنشطة", icon="📜"),
+            st.Page("pages/audit.py", title="سجل التعديلات", icon="🧾"),
         ],
         "النظام": [
-            st.Page("pages/settings.py", title="الإعدادات", icon=":material/settings:"),
+            st.Page("pages/settings.py", title="الإعدادات", icon="⚙️"),
         ],
     },
     position="sidebar",
