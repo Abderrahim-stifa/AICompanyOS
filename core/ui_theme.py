@@ -1,10 +1,10 @@
-"""Accessible Moroccan zellij visual identity for the AICompanyOS Streamlit UI."""
+"""Accessible, coordinated Moroccan zellij theme for the Streamlit application."""
 
 import streamlit as st
 
 
 def apply_custom_theme() -> None:
-    """Apply a high-contrast ivory, emerald and cobalt zellij-inspired theme."""
+    """Apply a restrained zellij identity without sacrificing control readability."""
     st.markdown(
         """
         <style>
@@ -12,210 +12,265 @@ def apply_custom_theme() -> None:
 
         :root {
             color-scheme: light;
-            --z-ivory: #fbf8ef;
-            --z-paper: #fffefa;
-            --z-ink: #172c2b;
-            --z-muted: #526563;
-            --z-emerald: #07584f;
-            --z-emerald-deep: #073c38;
-            --z-cobalt: #174f91;
-            --z-turquoise: #168c89;
-            --z-copper: #a94f32;
-            --z-gold: #c49a4b;
-            --z-line: #d9d2c2;
-            --z-focus: #145eae;
+            --z-bg: #f7f3e9;
+            --z-surface: #fffdf8;
+            --z-surface-soft: #eee8da;
+            --z-ink: #243832;
+            --z-muted: #586b64;
+            --z-green: #176b62;
+            --z-green-deep: #123f3a;
+            --z-green-hover: #0e554d;
+            --z-blue: #245c8f;
+            --z-turquoise: #4a9b91;
+            --z-terracotta: #a95c43;
+            --z-brass: #b38a45;
+            --z-border: #d8cfbd;
+            --z-focus: #245c8f;
         }
 
         html, body, .stApp, [data-testid="stSidebar"],
-        [data-testid="stMarkdownContainer"], .stTextInput, .stTextArea,
-        .stSelectbox, .stNumberInput, .stRadio, .stCheckbox, .stAlert,
-        .stDateInput, .stMultiSelect, .stButton, .stDownloadButton,
-        [data-testid="stForm"], [data-testid="stWidgetLabel"] {
+        [data-testid="stMarkdownContainer"], [data-testid="stWidgetLabel"],
+        [data-testid="stForm"], .stButton, .stDownloadButton {
             font-family: 'Cairo', sans-serif !important;
-            direction: rtl;
-            text-align: right;
         }
+        html, body, .stApp { direction: rtl; }
+        [data-testid="stMarkdownContainer"], [data-testid="stWidgetLabel"],
+        [data-testid="stSidebar"] { text-align: right; }
 
+        /* Main canvas: warm plaster/ivory, with a quiet Moroccan star lattice. */
         .stApp, [data-testid="stAppViewContainer"] {
+            background-color: var(--z-bg) !important;
             color: var(--z-ink) !important;
-            background-color: var(--z-ivory) !important;
-            background-image:
-                url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='112' height='112' viewBox='0 0 112 112'%3E%3Cpath d='M56 4 68 20 88 12 84 34 106 44 88 56 106 68 84 78 88 100 68 92 56 108 44 92 24 100 28 78 6 68 24 56 6 44 28 34 24 12 44 20Z' fill='none' stroke='%23168c89' stroke-opacity='.10' stroke-width='1.2'/%3E%3Cpath d='M56 25 66 46 87 56 66 66 56 87 46 66 25 56 46 46Z' fill='none' stroke='%23a94f32' stroke-opacity='.08' stroke-width='1.2'/%3E%3Cpath d='M0 0 20 20 M112 0 92 20 M0 112 20 92 M112 112 92 92' stroke='%23c49a4b' stroke-opacity='.10' fill='none'/%3E%3C/svg%3E");
-            background-size: 112px 112px;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cg fill='none' stroke='%23176b62' stroke-opacity='.075' stroke-width='1.1'%3E%3Cpath d='M80 8 96 48 136 64 96 80 80 120 64 80 24 64 64 48Z'/%3E%3Cpath d='M80 8 120 24 136 64 152 80 136 96 120 136 80 152 40 136 24 96 8 80 24 64 40 24Z'/%3E%3Cpath d='M0 0 40 24 80 8 120 24 160 0 M0 160 40 136 80 152 120 136 160 160'/%3E%3C/g%3E%3Cpath d='M80 38 88 56 106 64 88 72 80 90 72 72 54 64 72 56Z' fill='%23b38a45' fill-opacity='.045'/%3E%3C/svg%3E") !important;
+            background-size: 160px 160px !important;
         }
         [data-testid="stMain"], [data-testid="stMainBlockContainer"] {
             background: transparent !important;
         }
         [data-testid="stMainBlockContainer"] {
-            padding-top: 1.8rem;
-            padding-bottom: 2.5rem;
             max-width: 1600px;
+            padding-top: 1.6rem;
+            padding-bottom: 2.4rem;
+        }
+        [data-testid="stHeader"] {
+            background: rgba(247,243,233,.96) !important;
+            border-bottom: 1px solid var(--z-border);
         }
 
-        /* Sidebar: deep green zellij field with a clear active navigation tile. */
+        /* Sidebar: dark green glazed tile field; no dark-on-dark action buttons. */
         [data-testid="stSidebar"] {
-            background-color: var(--z-emerald-deep) !important;
-            background-image:
-                linear-gradient(30deg, rgba(22,140,137,.10) 12%, transparent 12.5%, transparent 87%, rgba(22,140,137,.10) 87.5%),
-                linear-gradient(150deg, rgba(196,154,75,.08) 12%, transparent 12.5%, transparent 87%, rgba(196,154,75,.08) 87.5%),
-                linear-gradient(30deg, rgba(22,140,137,.08) 12%, transparent 12.5%, transparent 87%, rgba(22,140,137,.08) 87.5%);
-            background-size: 42px 72px;
-            border-left: 4px solid var(--z-gold);
+            background-color: var(--z-green-deep) !important;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96' viewBox='0 0 96 96'%3E%3Cg fill='none' stroke='%23b38a45' stroke-opacity='.19' stroke-width='1'%3E%3Cpath d='M48 3 58 28 83 38 58 48 48 73 38 48 13 38 38 28Z'/%3E%3Cpath d='M48 3 73 13 93 38 83 58 48 93 13 83 3 58 13 38Z'/%3E%3Cpath d='M0 0 13 13 M96 0 83 13 M0 96 13 83 M96 96 83 83'/%3E%3C/g%3E%3C/svg%3E") !important;
+            background-size: 96px 96px !important;
+            border-left: 3px solid var(--z-brass);
         }
-        [data-testid="stSidebar"] *,
-        [data-testid="stSidebar"] p,
+        [data-testid="stSidebar"] [data-testid="stMarkdownContainer"],
+        [data-testid="stSidebar"] [data-testid="stMarkdownContainer"] *,
         [data-testid="stSidebar"] label,
-        [data-testid="stSidebar"] span,
-        [data-testid="stSidebar"] a {
-            color: #fffdf6 !important;
+        [data-testid="stSidebar"] [data-testid="stWidgetLabel"] *,
+        [data-testid="stSidebar"] [data-testid="stCaptionContainer"] {
+            color: #fffdf7 !important;
         }
-        [data-testid="stSidebar"] [aria-current="page"] {
-            background: rgba(255,255,255,.14) !important;
-            border-right: 4px solid var(--z-gold);
-            border-radius: 8px;
+        [data-testid="stSidebar"] [data-testid="stCaptionContainer"] {
+            color: #d8e5dc !important;
         }
-        [data-testid="stSidebar"] button {
-            border-color: rgba(255,255,255,.45) !important;
+        [data-testid="stSidebar"] nav a {
+            color: #fffdf7 !important;
+            border-radius: 7px;
+            margin: 2px 0;
+        }
+        [data-testid="stSidebar"] nav a[aria-current="page"] {
+            color: #fffdf7 !important;
+            background: rgba(255,255,255,.13) !important;
+            border-right: 3px solid var(--z-brass);
+        }
+        [data-testid="stSidebar"] nav a:hover {
+            background: rgba(255,255,255,.09) !important;
         }
 
-        h1, h2, h3, h4, h5, h6 {
-            color: var(--z-emerald-deep) !important;
+        /* Typography: explicit ink colors for headings, body, labels and helper text. */
+        .stApp h1, .stApp h2, .stApp h3, .stApp h4,
+        .stApp h5, .stApp h6 {
+            color: var(--z-green-deep) !important;
             font-weight: 800 !important;
         }
-        p, li, label, legend, [data-testid="stMarkdownContainer"] {
-            color: var(--z-ink);
+        .stApp [data-testid="stMarkdownContainer"] p,
+        .stApp [data-testid="stMarkdownContainer"] li,
+        .stApp [data-testid="stWidgetLabel"] *,
+        .stApp legend, .stApp .stRadio label, .stApp .stCheckbox label {
+            color: var(--z-ink) !important;
         }
-        [data-testid="stCaptionContainer"], small, .stCaption {
+        .stApp [data-testid="stCaptionContainer"],
+        .stApp [data-testid="stCaptionContainer"] *,
+        .stApp small {
             color: var(--z-muted) !important;
         }
-        [data-testid="stWidgetLabel"] p,
-        [data-testid="stWidgetLabel"] label,
-        .stRadio label, .stCheckbox label {
-            color: var(--z-ink) !important;
-            font-weight: 600;
-        }
+        .stApp a { color: var(--z-blue) !important; }
+        .stApp a:hover { color: var(--z-terracotta) !important; }
 
-        /* Inputs and BaseWeb controls: force readable foreground/background pairs. */
-        .stTextInput input, .stTextArea textarea, .stNumberInput input,
-        .stDateInput input, [data-baseweb="input"] input,
-        [data-baseweb="textarea"] textarea {
-            background: var(--z-paper) !important;
+        /* Inputs: light surface + dark text, including placeholders and calendar fields. */
+        .stApp input:not([type="checkbox"]):not([type="radio"]),
+        .stApp textarea,
+        .stApp [data-baseweb="input"] input,
+        .stApp [data-baseweb="textarea"] textarea {
+            background: var(--z-surface) !important;
             color: var(--z-ink) !important;
             -webkit-text-fill-color: var(--z-ink) !important;
-            border: 1px solid #aaa18f !important;
-            border-radius: 9px !important;
-            caret-color: var(--z-emerald);
+            border-color: #a99f8b !important;
+            border-radius: 8px !important;
+            caret-color: var(--z-green);
         }
-        .stTextInput input::placeholder, .stTextArea textarea::placeholder,
-        [data-baseweb="input"] input::placeholder,
-        [data-baseweb="textarea"] textarea::placeholder {
-            color: #657571 !important;
-            -webkit-text-fill-color: #657571 !important;
+        .stApp input::placeholder, .stApp textarea::placeholder {
+            color: #687970 !important;
+            -webkit-text-fill-color: #687970 !important;
             opacity: 1 !important;
         }
-        .stSelectbox [data-baseweb="select"],
-        .stMultiSelect [data-baseweb="select"],
-        [data-baseweb="select"] > div {
-            background: var(--z-paper) !important;
+        .stApp [data-baseweb="select"] > div {
+            background: var(--z-surface) !important;
             color: var(--z-ink) !important;
-            border-color: #aaa18f !important;
+            border-color: #a99f8b !important;
         }
-        .stSelectbox [data-baseweb="select"] *,
-        .stMultiSelect [data-baseweb="select"] * {
+        .stApp [data-baseweb="select"] input,
+        .stApp [data-baseweb="select"] span,
+        .stApp [data-baseweb="select"] div {
             color: var(--z-ink) !important;
             -webkit-text-fill-color: var(--z-ink) !important;
         }
         [data-baseweb="popover"], [data-baseweb="menu"],
-        [data-baseweb="popover"] ul, [data-baseweb="menu"] ul {
-            background: var(--z-paper) !important;
-            color: var(--z-ink) !important;
-        }
-        [role="option"], [role="listbox"] li {
-            background: var(--z-paper) !important;
+        [data-baseweb="popover"] ul, [data-baseweb="menu"] ul,
+        [role="listbox"], [role="option"] {
+            background: var(--z-surface) !important;
             color: var(--z-ink) !important;
         }
         [role="option"]:hover, [role="option"][aria-selected="true"] {
-            background: #e4f1ed !important;
-            color: var(--z-emerald-deep) !important;
+            background: #e2eee8 !important;
+            color: var(--z-green-deep) !important;
         }
         [data-baseweb="tag"] {
-            background: #dceee9 !important;
-            color: var(--z-emerald-deep) !important;
+            background: #dcebe4 !important;
+            color: var(--z-green-deep) !important;
         }
         [data-baseweb="tag"] * {
-            color: var(--z-emerald-deep) !important;
+            color: var(--z-green-deep) !important;
+            -webkit-text-fill-color: var(--z-green-deep) !important;
         }
 
-        /* Buttons, including secondary and form-submit variants. */
-        .stButton > button, .stDownloadButton > button,
-        [data-testid="stFormSubmitButton"] > button {
-            background: linear-gradient(135deg, var(--z-emerald-deep), var(--z-emerald)) !important;
+        /* Buttons: primary and secondary are intentionally different. */
+        .stApp button[data-testid="stBaseButton-primary"],
+        .stApp button[kind="primary"] {
+            background: var(--z-green) !important;
             color: #ffffff !important;
-            border: 1px solid var(--z-gold) !important;
-            border-radius: 10px !important;
+            border: 1px solid var(--z-brass) !important;
+            border-radius: 8px !important;
             font-weight: 700 !important;
             min-height: 2.55rem;
-            box-shadow: 0 3px 9px rgba(7,60,56,.14);
+            box-shadow: 0 2px 6px rgba(18,63,58,.12);
         }
-        .stButton > button *, .stDownloadButton > button *,
-        [data-testid="stFormSubmitButton"] > button * {
+        .stApp button[data-testid="stBaseButton-primary"] *,
+        .stApp button[kind="primary"] * {
             color: #ffffff !important;
             -webkit-text-fill-color: #ffffff !important;
         }
-        .stButton > button:hover, .stDownloadButton > button:hover,
-        [data-testid="stFormSubmitButton"] > button:hover {
-            background: linear-gradient(135deg, #064b44, #126f67) !important;
-            border-color: #8c682b !important;
-            filter: brightness(1.06);
+        .stApp button[data-testid="stBaseButton-secondary"],
+        .stApp button[kind="secondary"] {
+            background: var(--z-surface) !important;
+            color: var(--z-green-deep) !important;
+            border: 1px solid #8b9d91 !important;
+            border-radius: 8px !important;
+            font-weight: 700 !important;
+            min-height: 2.55rem;
         }
-        .stButton > button:focus-visible, .stDownloadButton > button:focus-visible,
-        [data-testid="stFormSubmitButton"] > button:focus-visible,
-        input:focus-visible, textarea:focus-visible {
+        .stApp button[data-testid="stBaseButton-secondary"] *,
+        .stApp button[kind="secondary"] * {
+            color: var(--z-green-deep) !important;
+            -webkit-text-fill-color: var(--z-green-deep) !important;
+        }
+        .stApp button[data-testid^="stBaseButton-"]:hover,
+        .stApp button[kind="primary"]:hover {
+            filter: brightness(.94);
+        }
+        .stApp button[kind="secondary"]:hover {
+            background: #e6eee8 !important;
+        }
+
+        /* Sidebar actions use the opposite surface from the dark sidebar. */
+        [data-testid="stSidebar"] button[data-testid="stBaseButton-primary"],
+        [data-testid="stSidebar"] button[kind="primary"] {
+            background: var(--z-brass) !important;
+            color: #173b35 !important;
+            border: 1px solid #e2c78f !important;
+        }
+        [data-testid="stSidebar"] button[data-testid="stBaseButton-primary"] *,
+        [data-testid="stSidebar"] button[kind="primary"] * {
+            color: #173b35 !important;
+            -webkit-text-fill-color: #173b35 !important;
+        }
+        [data-testid="stSidebar"] button[data-testid="stBaseButton-secondary"],
+        [data-testid="stSidebar"] button[kind="secondary"] {
+            background: rgba(255,255,255,.08) !important;
+            color: #fffdf7 !important;
+            border: 1px solid rgba(255,255,255,.62) !important;
+        }
+        [data-testid="stSidebar"] button[data-testid="stBaseButton-secondary"] *,
+        [data-testid="stSidebar"] button[kind="secondary"] * {
+            color: #fffdf7 !important;
+            -webkit-text-fill-color: #fffdf7 !important;
+        }
+        .stApp button:disabled, .stApp [aria-disabled="true"] {
+            opacity: .58 !important;
+            cursor: not-allowed;
+        }
+        .stApp button:focus-visible, .stApp input:focus-visible,
+        .stApp textarea:focus-visible, .stApp [role="combobox"]:focus-visible {
             outline: 3px solid var(--z-focus) !important;
             outline-offset: 2px !important;
         }
-        button:disabled, [aria-disabled="true"] {
-            opacity: .72 !important;
-        }
 
+        /* Tabs, expanders, forms, metrics and data surfaces. */
+        [data-testid="stTabs"] button {
+            color: var(--z-muted) !important;
+            border-bottom-color: var(--z-border) !important;
+        }
+        [data-testid="stTabs"] button[aria-selected="true"] {
+            color: var(--z-green-deep) !important;
+            border-bottom: 3px solid var(--z-green) !important;
+            font-weight: 800 !important;
+        }
+        [data-testid="stExpander"], [data-testid="stForm"],
+        [data-testid="stVerticalBlockBorderWrapper"] {
+            background: rgba(255,253,248,.96) !important;
+            border: 1px solid var(--z-border) !important;
+            border-radius: 10px !important;
+        }
+        [data-testid="stExpander"] summary,
+        [data-testid="stExpander"] summary * {
+            color: var(--z-green-deep) !important;
+        }
         [data-testid="stMetric"] {
-            background: var(--z-paper) !important;
-            border: 1px solid var(--z-line) !important;
-            border-top: 4px solid var(--z-turquoise) !important;
-            border-radius: 13px;
-            padding: 15px 17px;
-            box-shadow: 0 5px 16px rgba(23,44,43,.06);
+            background: var(--z-surface) !important;
+            border: 1px solid var(--z-border) !important;
+            border-top: 3px solid var(--z-turquoise) !important;
+            border-radius: 10px !important;
+            padding: 14px 16px;
+            box-shadow: 0 3px 10px rgba(36,56,50,.045);
         }
         [data-testid="stMetricValue"] {
-            color: var(--z-emerald-deep) !important;
+            color: var(--z-green-deep) !important;
             font-weight: 800 !important;
         }
         [data-testid="stMetricLabel"], [data-testid="stMetricDelta"] {
             color: var(--z-muted) !important;
         }
-
-        [data-testid="stExpander"], [data-testid="stForm"],
-        [data-testid="stVerticalBlockBorderWrapper"] {
-            background: rgba(255,254,250,.94) !important;
-            border: 1px solid var(--z-line) !important;
-            border-radius: 12px;
-        }
         [data-testid="stDataFrame"], [data-testid="stTable"] {
-            background: var(--z-paper);
-            border: 1px solid var(--z-line);
-            border-radius: 11px;
+            background: var(--z-surface) !important;
+            border: 1px solid var(--z-border);
+            border-radius: 9px;
             overflow: hidden;
         }
-        [data-testid="stAlert"] { border-radius: 10px; }
-        [data-testid="stHeader"] {
-            background: rgba(251,248,239,.96) !important;
-            border-bottom: 1px solid var(--z-line);
-        }
-        hr { border-color: var(--z-line); }
-        a { color: var(--z-cobalt) !important; }
-        a:hover { color: var(--z-copper) !important; }
-        #MainMenu, footer { visibility: hidden; }
+        [data-testid="stAlert"] { border-radius: 9px !important; }
+        hr { border-color: var(--z-border) !important; }
 
+        #MainMenu, footer { visibility: hidden; }
         @media (prefers-reduced-motion: reduce) {
             *, *::before, *::after {
                 transition-duration: .01ms !important;
