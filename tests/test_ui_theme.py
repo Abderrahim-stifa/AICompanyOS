@@ -16,7 +16,7 @@ def test_theme_defines_separate_primary_secondary_and_sidebar_button_contrast():
     assert '[data-testid="stSidebar"] button[kind="secondary"]' in css
     assert "--z-bg: #f7f3e9" in css
     assert "--z-surface: #fffdf8" in css
-    assert "--z-ink: #243832" in css
+    assert "--z-ink: #17231f" in css
     assert "--z-green-deep: #123f3a" in css
 
 
@@ -109,7 +109,7 @@ def test_dashboard_text_uses_stronger_contrast_and_sidebar_icons_are_explicitly_
         apply_custom_theme()
 
     css = markdown.call_args.args[0]
-    assert "--z-muted: #465a52" in css
+    assert "--z-muted: #34443d" in css
     assert '[data-testid="stSidebar"] [data-testid="stSidebarNav"] svg' in css
     assert "fill: #e8c77e !important" in css
     assert "visibility: visible !important" in css
@@ -125,3 +125,17 @@ def test_navigation_uses_material_icons_instead_of_platform_dependent_emoji():
     )
     for icon in expected_icons:
         assert icon in app_source
+
+
+
+def test_low_vision_text_and_chart_labels_use_high_contrast_colors():
+    with patch("core.ui_theme.st.markdown") as markdown:
+        apply_custom_theme()
+
+    css = markdown.call_args.args[0]
+    assert "--z-ink: #17231f" in css
+    assert "--z-muted: #34443d" in css
+    assert "color: #46554e !important" in css
+    assert '[data-testid="stPlotlyChart"] svg text' in css
+    assert "fill: #17231f !important" in css
+    assert "--z-focus: #004f9e" in css
