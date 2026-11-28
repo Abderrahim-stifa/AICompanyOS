@@ -15,8 +15,8 @@ def apply_custom_theme() -> None:
             --z-bg: #f7f3e9;
             --z-surface: #fffdf8;
             --z-surface-soft: #eee8da;
-            --z-ink: #243832;
-            --z-muted: #465a52; /* stronger text contrast on ivory surfaces */
+            --z-ink: #17211e;
+            --z-muted: #34443d; /* high-contrast secondary text for low-vision users */
             --z-green: #176b62;
             --z-green-deep: #123f3a;
             --z-green-hover: #0e554d;
@@ -33,9 +33,18 @@ def apply_custom_theme() -> None:
         [data-testid="stForm"], .stButton, .stDownloadButton {
             font-family: 'Cairo', sans-serif !important;
         }
-        html, body, .stApp { direction: rtl; }
+        html, body, .stApp { direction: rtl; font-size: 17px !important; line-height: 1.65 !important; }
         [data-testid="stMarkdownContainer"], [data-testid="stWidgetLabel"],
         [data-testid="stSidebar"] { text-align: right; }
+        .stApp, .stApp p, .stApp li, .stApp label,
+        .stApp [data-testid="stWidgetLabel"] *,
+        .stApp [data-testid="stMarkdownContainer"] {
+            font-size: 1rem;
+            line-height: 1.65;
+        }
+        .stApp h1 { font-size: clamp(1.8rem, 3vw, 2.35rem) !important; }
+        .stApp h2 { font-size: clamp(1.45rem, 2.4vw, 1.85rem) !important; }
+        .stApp h3 { font-size: 1.25rem !important; }
 
         /* Main canvas: warm plaster/ivory, with a quiet Moroccan star lattice. */
         .stApp, [data-testid="stAppViewContainer"] {
@@ -72,7 +81,7 @@ def apply_custom_theme() -> None:
             color: #fffdf7 !important;
         }
         [data-testid="stSidebar"] [data-testid="stCaptionContainer"] {
-            color: #d8e5dc !important;
+            color: #eef5f0 !important;
         }
         [data-testid="stSidebar"] nav a {
             color: #fffdf7 !important;
@@ -136,7 +145,7 @@ def apply_custom_theme() -> None:
             caret-color: var(--z-green);
         }
         .stApp input::placeholder, .stApp textarea::placeholder {
-            color: #687970 !important;
+            color: #46564e !important;
             -webkit-text-fill-color: #687970 !important;
             opacity: 1 !important;
         }
@@ -178,7 +187,7 @@ def apply_custom_theme() -> None:
             border: 1px solid var(--z-brass) !important;
             border-radius: 8px !important;
             font-weight: 700 !important;
-            min-height: 2.55rem;
+            min-height: 2.9rem;
             box-shadow: 0 2px 6px rgba(18,63,58,.12);
         }
         .stApp button[data-testid="stBaseButton-primary"] *,
