@@ -1,4 +1,5 @@
 """Regression checks for the shared Streamlit theme's contrast contract."""
+from pathlib import Path
 from unittest.mock import patch
 
 from core.ui_theme import apply_custom_theme
@@ -26,3 +27,77 @@ def test_theme_keeps_keyboard_focus_and_reduced_motion_support():
     css = markdown.call_args.args[0]
     assert ":focus-visible" in css
     assert "prefers-reduced-motion: reduce" in css
+
+
+def test_page_rendering_does_not_reintroduce_legacy_palette_over_shared_theme():
+    page_views = (Path(__file__).resolve().parents[1] / "core" / "page_views.py").read_text(
+        encoding="utf-8"
+    )
+    assert "#172033 !important" not in page_views
+    assert "#111936" not in page_views
+    assert "linear-gradient(110deg,#111b3cdd,#1c2250dd)" not in page_views
+    assert "Color, contrast and controls are owned by" in page_views
+    assert "background: linear-gradient(110deg, #123f3a, #176b62)" in page_views
+
+
+def test_sidebar_widget_labels_keep_light_text_on_dark_surface():
+    with patch("core.ui_theme.st.markdown") as markdown:
+        apply_custom_theme()
+
+    css = markdown.call_args.args[0]
+    assert '[data-testid="stSidebar"] [data-testid="stWidgetLabel"] *' in css
+    assert "-webkit-text-fill-color: #fffdf7 !important" in css
+    assert ".app-footer" in css
+
+
+def test_application_navigation_is_grouped_without_dropping_pages():
+    from pathlib import Path
+
+    app_source = (Path(__file__).resolve().parents[1] / "app.py").read_text(encoding="utf-8")
+    expected_groups = (
+        "الرئيسية",
+        "إدارة الشركة",
+        "الذكاء الاصطناعي",
+        "المالية والسجلات",
+        "النظام",
+    )
+    expected_pages = (
+        "dashboard.py", "clients.py", "projects.py", "tasks.py",
+        "agents.py", "role_agents.py", "request_planner.py",
+        "deliverables.py", "agent_runs.py", "finance.py",
+        "logs.py", "audit.py", "settings.py",
+    )
+    for group in expected_groups:
+        assert f'"{group}"' in app_source
+    for page in expected_pages:
+        assert app_source.count(f'"pages/{page}"') == 1
+
+
+def test_logo_uses_the_shared_emerald_and_brass_palette():
+    from pathlib import Path
+
+    logo = (Path(__file__).resolve().parents[1] / "assets/aicompanyos-logo.svg").read_text(encoding="utf-8")
+    assert "#123f3a" in logo
+    assert "#b38a45" in logo
+    assert "#ff4d86" not in logo
+    assert "#a88bd0" not in logo
+
+
+def test_page_brand_banner_uses_zellij_mark_not_legacy_pink_robot():
+    page_views = (Path(__file__).resolve().parents[1] / "core" / "page_views.py").read_text(
+        encoding="utf-8"
+    )
+    assert 'aria-label="AICompanyOS geometric zellij logo"' in page_views
+    assert 'stroke="#b38a45"' in page_views
+    assert 'fill="#123f3a"' in page_views
+    assert "#ff4d86" not in page_views
+    assert "#a88bd0" not in page_views
+
+
+def test_center_texture_is_subtle_for_readability():
+    with patch("core.ui_theme.st.markdown") as markdown:
+        apply_custom_theme()
+
+    css = markdown.call_args.args[0]
+    assert "stroke-opacity='.035'" in css
+    assert "stroke-opacity='.075'" not in css

@@ -41,8 +41,8 @@ def apply_custom_theme() -> None:
         .stApp, [data-testid="stAppViewContainer"] {
             background-color: var(--z-bg) !important;
             color: var(--z-ink) !important;
-            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cg fill='none' stroke='%23176b62' stroke-opacity='.075' stroke-width='1.1'%3E%3Cpath d='M80 8 96 48 136 64 96 80 80 120 64 80 24 64 64 48Z'/%3E%3Cpath d='M80 8 120 24 136 64 152 80 136 96 120 136 80 152 40 136 24 96 8 80 24 64 40 24Z'/%3E%3Cpath d='M0 0 40 24 80 8 120 24 160 0 M0 160 40 136 80 152 120 136 160 160'/%3E%3C/g%3E%3Cpath d='M80 38 88 56 106 64 88 72 80 90 72 72 54 64 72 56Z' fill='%23b38a45' fill-opacity='.045'/%3E%3C/svg%3E") !important;
-            background-size: 160px 160px !important;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='192' height='192' viewBox='0 0 192 192'%3E%3Cg fill='none' stroke='%23176b62' stroke-opacity='.035' stroke-width='1.1'%3E%3Cpath d='M80 8 96 48 136 64 96 80 80 120 64 80 24 64 64 48Z'/%3E%3Cpath d='M80 8 120 24 136 64 152 80 136 96 120 136 80 152 40 136 24 96 8 80 24 64 40 24Z'/%3E%3Cpath d='M0 0 40 24 80 8 120 24 160 0 M0 160 40 136 80 152 120 136 160 160'/%3E%3C/g%3E%3Cpath d='M80 38 88 56 106 64 88 72 80 90 72 72 54 64 72 56Z' fill='%23b38a45' fill-opacity='.045'/%3E%3C/svg%3E") !important;
+            background-size: 192px 192px !important;
         }
         [data-testid="stMain"], [data-testid="stMainBlockContainer"] {
             background: transparent !important;
@@ -269,6 +269,51 @@ def apply_custom_theme() -> None:
         }
         [data-testid="stAlert"] { border-radius: 9px !important; }
         hr { border-color: var(--z-border) !important; }
+
+
+        /* Final sidebar overrides: labels must stay light on the dark rail. */
+        [data-testid="stSidebar"] [data-testid="stWidgetLabel"],
+        [data-testid="stSidebar"] [data-testid="stWidgetLabel"] *,
+        [data-testid="stSidebar"] label,
+        [data-testid="stSidebar"] [data-testid="stMarkdownContainer"],
+        [data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p,
+        [data-testid="stSidebar"] [data-testid="stCaptionContainer"],
+        [data-testid="stSidebar"] [data-testid="stCaptionContainer"] * {
+            color: #fffdf7 !important;
+            -webkit-text-fill-color: #fffdf7 !important;
+        }
+        [data-testid="stSidebar"] [data-testid="stCaptionContainer"] * {
+            color: #d8e5dc !important;
+            -webkit-text-fill-color: #d8e5dc !important;
+        }
+        [data-testid="stSidebar"] [data-testid="stImage"] img {
+            max-height: 76px;
+            width: auto;
+            object-fit: contain;
+            margin: 0 auto .35rem;
+        }
+        [data-testid="stSidebar"] [data-testid="stSidebarNav"] {
+            padding-top: .35rem;
+        }
+        [data-testid="stSidebar"] nav a {
+            min-height: 2.55rem;
+            padding: .45rem .7rem;
+            border-radius: 9px;
+            font-weight: 600;
+        }
+        [data-testid="stSidebar"] nav a[aria-current="page"] {
+            background: rgba(255,255,255,.16) !important;
+            border-right: 3px solid var(--z-brass);
+        }
+        .app-footer {
+            margin-top: 2.5rem;
+            padding: 1rem .5rem;
+            border-top: 1px solid var(--z-border);
+            color: var(--z-muted);
+            text-align: center;
+            font-size: .8rem;
+            line-height: 1.8;
+        }
 
         #MainMenu, footer { visibility: hidden; }
         @media (prefers-reduced-motion: reduce) {
