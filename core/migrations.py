@@ -57,7 +57,7 @@ def apply_migrations(
         raise MigrationError("schema_migrations has an unsupported legacy structure")
 
     applied = {
-        row["version"]: row["checksum"]
+        row[0]: row[1]
         for row in conn.execute(
             "SELECT version, checksum FROM schema_migrations"
         ).fetchall()
