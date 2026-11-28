@@ -1,4 +1,5 @@
 """Regression checks for the shared Streamlit theme's contrast contract."""
+from pathlib import Path
 from unittest.mock import patch
 
 from core.ui_theme import apply_custom_theme
@@ -26,3 +27,14 @@ def test_theme_keeps_keyboard_focus_and_reduced_motion_support():
     css = markdown.call_args.args[0]
     assert ":focus-visible" in css
     assert "prefers-reduced-motion: reduce" in css
+
+
+def test_page_rendering_does_not_reintroduce_legacy_palette_over_shared_theme():
+    page_views = (Path(__file__).resolve().parents[1] / "core" / "page_views.py").read_text(
+        encoding="utf-8"
+    )
+    assert "#172033 !important" not in page_views
+    assert "#111936" not in page_views
+    assert "linear-gradient(110deg,#111b3cdd,#1c2250dd)" not in page_views
+    assert "Color, contrast and controls are owned by" in page_views
+    assert "background: linear-gradient(110deg, #123f3a, #176b62)" in page_views
