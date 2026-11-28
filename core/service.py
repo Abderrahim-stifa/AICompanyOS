@@ -10,6 +10,10 @@ from .logs import setup_logging
 from .settings import load_settings
 from .smart_agent import SmartTaskAnalyzer
 from .services.task_service import TaskService
+from .repositories.client_repository import ClientRepository
+from .repositories.project_repository import ProjectRepository
+from .services.client_service import ClientService
+from .services.project_service import ProjectService
 from .validator import (
     PROJECT_STATUSES,
     TASK_STATUSES,
@@ -33,6 +37,10 @@ class Company:
         initialize_database(self.settings.db_path)
         self.db = Database(self.settings.db_path)
         self.task_service = TaskService(self.db, self.settings.default_currency)
+        self.client_service = ClientService(ClientRepository(self.db))
+        self.project_service = ProjectService(
+            ProjectRepository(self.db), default_currency=self.settings.default_currency
+        )
 
     # tasks
     def add_task(self, data: dict, user_name: str = "system") -> dict:
@@ -199,34 +207,29 @@ class Company:
 
     # clients
     def add_client(self, data: dict, user_name: str = "system") -> dict:
-        return self.db.add_client(
-            validate_client(data), user_name=clean_text(user_name, "user_name", max_len=100)
+        return self.client_service.create_client(
+            data, user_name=clean_text(user_name, "user_name", max_len=100)
         )
 
     def update_client(self, client_id, data: dict, user_name: str = "system") -> dict:
-        return self.db.update_client(
-            clean_id(client_id, "client id"), validate_client(data),
-            user_name=clean_text(user_name, "user_name", max_len=100),
+        return self.client_service.update_client(
+            client_id, data, user_name=clean_text(user_name, "user_name", max_len=100)
         )
 
     def delete_client(self, client_id, user_name: str = "system") -> None:
-        self.db.delete_client(
-            clean_id(client_id, "client id"),
-            user_name=clean_text(user_name, "user_name", max_len=100),
+        return self.client_service.delete_client(
+            client_id, user_name=clean_text(user_name, "user_name", max_len=100)
         )
 
     # projects
     def add_project(self, data: dict, user_name: str = "system") -> dict:
-        return self.db.add_project(
-            validate_project(data, self.settings.default_currency),
-            user_name=clean_text(user_name, "user_name", max_len=100),
+        return self.project_service.create_project(
+            data, user_name=clean_text(user_name, "user_name", max_len=100)
         )
 
     def update_project(self, project_id, data: dict, user_name: str = "system") -> dict:
-        return self.db.update_project(
-            clean_id(project_id, "project id"),
-            validate_project(data, self.settings.default_currency),
-            user_name=clean_text(user_name, "user_name", max_len=100),
+        return self.project_service.update_project(
+            project_id, data, user_name=clean_text(user_name, "user_name", max_len=100)
         )
 
     def set_project_status(self, project_id, status, user_name: str = "system") -> None:
