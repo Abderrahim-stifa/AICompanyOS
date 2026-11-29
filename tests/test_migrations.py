@@ -101,7 +101,7 @@ def test_database_init_preserves_existing_rows_and_applies_versioned_indexes(tmp
         versions = conn.execute("SELECT version FROM schema_migrations").fetchall()
         indexes = {row["name"] for row in conn.execute("PRAGMA index_list(clients)")}
     assert tuple(saved) == ("Legacy client", "legacy@example.test")
-    assert [row["version"] for row in versions] == ["0001_add_query_indexes.sql", "0002", "0003"]
+    assert [row["version"] for row in versions] == ["0001_add_query_indexes.sql", "0002", "0003", "0004"]
     assert "idx_clients_name" in indexes
 
 

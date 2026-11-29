@@ -27,6 +27,8 @@ class Settings:
     host: str = "127.0.0.1"
     port: int = 8000
     default_currency: str = "USD"
+    # Default tax percentage applied to new invoices (0 = no tax; e.g. 20 for 20% VAT).
+    default_tax_rate: float = 0.0
     # Optional API key for the HTTP API. Empty = no authentication (local use only).
     api_key: str = ""
 
@@ -40,6 +42,8 @@ def _coerce(value: str, default):
         return value.strip().lower() in ("1", "true", "yes", "on")
     if isinstance(default, int):
         return int(value)
+    if isinstance(default, float):
+        return float(value)
     return value
 
 

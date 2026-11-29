@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+from decimal import ROUND_HALF_UP, Decimal
 import sqlite3
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -175,6 +176,11 @@ DEFAULT_AGENTS = (
 
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def _money(value) -> Decimal:
+    """Round a monetary value to 2 decimals, half-up (what invoices print)."""
+    return Decimal(str(value)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
 
 def _audit(conn, action: str, entity_type: str, entity_id: int | None, user_name: str,
@@ -941,8 +947,16 @@ class Database:
 
     # ---- invoices and payments ----
     def create_invoice(self, task_id: int, due_date: str | None = None,
-                       notes: str = "", user_name: str = "system") -> dict:
-        """Create a draft invoice with immutable task/client name and amount snapshots."""
+                       notes: str = "", user_name: str = "system",
+                       tax_rate: float = 0.0) -> dict:
+        """Create a draft invoice with immutable task/client name and amount snapshots.
+
+        The task price is the net subtotal; ``amount`` is the total due including
+        tax, so payment, refund and balance logic keep working on ``amount``.
+        """
+        rate = Decimal(str(tax_rate))
+        if not rate.is_finite() or rate < 0 or rate > 100:
+            raise ValueError("tax rate must be between 0 and 100")
         with self.connect() as conn:
             task = conn.execute(
                 """SELECT t.id, t.title, t.price, t.currency, t.client_id,
@@ -955,13 +969,17 @@ class Database:
             if float(task["price"]) <= 0:
                 raise ValueError("task price must be greater than zero to create an invoice")
             now = _now()
+            subtotal = _money(task["price"])
+            tax_amount = _money(subtotal * rate / 100)
             cur = conn.execute(
                 """INSERT INTO invoices
                    (invoice_number, task_id, client_id, task_title, client_name, amount,
+                    subtotal, tax_rate, tax_amount,
                     currency, status, due_date, notes, created_at, updated_at)
-                   VALUES ('PENDING', ?, ?, ?, ?, ?, ?, 'draft', ?, ?, ?, ?)""",
+                   VALUES ('PENDING', ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, ?, ?, ?)""",
                 (task_id, task["client_id"], task["title"], task["client_name"],
-                 task["price"], task["currency"], due_date, notes, now, now),
+                 float(subtotal + tax_amount), float(subtotal), float(rate),
+                 float(tax_amount), task["currency"], due_date, notes, now, now),
             )
             invoice_id = cur.lastrowid
             invoice_number = f"INV-{datetime.now(timezone.utc):%Y%m%d}-{invoice_id:06d}"
@@ -981,9 +999,23 @@ class Database:
             if old["status"] != "draft":
                 raise ValueError("only draft invoices can be issued")
             now = _now()
+            # Gapless yearly number, allocated in the same IMMEDIATE transaction as the
+            # status change so a failed issue never burns a number. Drafts keep a
+            # temporary reference; the legal number exists only once issued.
+            year = int(now[:4])
             conn.execute(
-                "UPDATE invoices SET status = 'issued', issue_date = ?, updated_at = ? WHERE id = ?",
-                (now[:10], now, invoice_id),
+                """INSERT INTO invoice_sequences (year, last_number) VALUES (?, 1)
+                   ON CONFLICT(year) DO UPDATE SET last_number = last_number + 1""",
+                (year,),
+            )
+            sequence = conn.execute(
+                "SELECT last_number FROM invoice_sequences WHERE year = ?", (year,)
+            ).fetchone()["last_number"]
+            legal_number = f"INV-{year}-{sequence:06d}"
+            conn.execute(
+                """UPDATE invoices SET status = 'issued', issue_date = ?, invoice_number = ?,
+                          updated_at = ? WHERE id = ?""",
+                (now[:10], legal_number, now, invoice_id),
             )
             new = dict(conn.execute("SELECT * FROM invoices WHERE id = ?", (invoice_id,)).fetchone())
             _audit(conn, "ISSUE", "INVOICE", invoice_id, user_name,
@@ -1196,6 +1228,53 @@ class Database:
         query += " ORDER BY r.id DESC"
         with self.connect() as conn:
             return [dict(row) for row in conn.execute(query, params)]
+
+    def tax_summary(self, start_date: str, end_date: str) -> dict:
+        """Tax charged on invoices issued in [start_date, end_date] (accrual basis).
+
+        Draft and void invoices are excluded. Refunds are not netted: this reports
+        tax invoiced, not a tax return, and credit notes are out of scope.
+        """
+        from datetime import date
+
+        for label, value in (("start_date", start_date), ("end_date", end_date)):
+            try:
+                date.fromisoformat(value)
+            except (TypeError, ValueError):
+                raise ValueError(f"{label} must use YYYY-MM-DD format") from None
+        if start_date > end_date:
+            raise ValueError("start_date must not be after end_date")
+        with self.connect() as conn:
+            rows = conn.execute(
+                """SELECT currency, tax_rate,
+                          COUNT(*) AS invoices,
+                          SUM(COALESCE(subtotal, amount)) AS net,
+                          SUM(tax_amount) AS tax,
+                          SUM(amount) AS gross
+                   FROM invoices
+                   WHERE status NOT IN ('draft', 'void')
+                     AND issue_date BETWEEN ? AND ?
+                   GROUP BY currency, tax_rate
+                   ORDER BY currency, tax_rate""",
+                (start_date, end_date),
+            ).fetchall()
+        lines = [
+            {"currency": r["currency"], "tax_rate": r["tax_rate"], "invoices": r["invoices"],
+             "net": float(_money(r["net"])), "tax": float(_money(r["tax"])),
+             "gross": float(_money(r["gross"]))}
+            for r in rows
+        ]
+        totals: dict[str, dict] = {}
+        for line in lines:
+            bucket = totals.setdefault(
+                line["currency"], {"net": Decimal("0"), "tax": Decimal("0"), "gross": Decimal("0")}
+            )
+            for key in ("net", "tax", "gross"):
+                bucket[key] += Decimal(str(line[key]))
+        return {
+            "start_date": start_date, "end_date": end_date, "lines": lines,
+            "totals": {cur: {k: float(v) for k, v in b.items()} for cur, b in totals.items()},
+        }
 
     def list_invoices(self) -> list[dict]:
         with self.connect() as conn:

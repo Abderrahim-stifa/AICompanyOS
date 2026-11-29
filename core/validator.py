@@ -36,6 +36,21 @@ def clean_choice(value, field: str, choices: tuple[str, ...]) -> str:
     return value
 
 
+def clean_tax_rate(value, field: str = "tax_rate") -> float:
+    """Percentage between 0 and 100 inclusive, at most 2 decimal places."""
+    if isinstance(value, bool):
+        raise ValidationError(f"{field} must be a number")
+    try:
+        rate = Decimal(str(value).strip())
+    except (InvalidOperation, ValueError):
+        raise ValidationError(f"{field} must be a number") from None
+    if not rate.is_finite() or rate < 0 or rate > 100:
+        raise ValidationError(f"{field} must be between 0 and 100")
+    if rate != rate.quantize(Decimal("0.01")):
+        raise ValidationError(f"{field} must have at most 2 decimal places")
+    return float(rate)
+
+
 def clean_currency(value, field: str = "currency") -> str:
     value = clean_text(value, field, max_len=3).upper()
     if value not in CURRENCIES:

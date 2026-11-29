@@ -24,6 +24,7 @@ from .validator import (
     clean_text,
     clean_amount,
     clean_currency,
+    clean_tax_rate,
     validate_client,
     validate_ledger_entry,
     validate_project,
@@ -114,7 +115,8 @@ class Company:
 
     # invoices and payments
     @requires("finance.write")
-    def create_invoice(self, task_id, due_date=None, notes="", user_name="system") -> dict:
+    def create_invoice(self, task_id, due_date=None, notes="", user_name="system",
+                       tax_rate=None) -> dict:
         from datetime import date
         task_id = clean_id(task_id, "task id")
         if due_date:
@@ -127,6 +129,15 @@ class Company:
         return self.db.create_invoice(
             task_id, due_date=due_date, notes=notes,
             user_name=clean_text(user_name, "user_name", max_len=100),
+            tax_rate=clean_tax_rate(
+                self.settings.default_tax_rate if tax_rate is None else tax_rate
+            ),
+        )
+
+    def tax_summary(self, start_date, end_date) -> dict:
+        return self.db.tax_summary(
+            clean_text(start_date, "start_date", max_len=10),
+            clean_text(end_date, "end_date", max_len=10),
         )
 
     @requires("finance.write")
