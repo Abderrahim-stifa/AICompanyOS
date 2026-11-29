@@ -148,6 +148,21 @@ def restore_backup(backup_file: str, db_path: str) -> Path | None:
         finally:
             check.close()
         os.replace(temporary, target)
+        # A restored snapshot may contain sessions revoked after the backup was
+        # taken. Never allow restore to resurrect an authenticated browser session.
+        with sqlite3.connect(target) as restored:
+            tables = {
+                row[0] for row in restored.execute(
+                    "SELECT name FROM sqlite_master WHERE type = 'table'"
+                )
+            }
+            if "user_sessions" in tables:
+                restored.execute(
+                    "UPDATE user_sessions SET revoked_at = ? WHERE revoked_at IS NULL",
+                    (datetime.now().astimezone().isoformat(timespec="seconds"),),
+                )
+            if "login_throttles" in tables:
+                restored.execute("DELETE FROM login_throttles")
     finally:
         if temporary.exists():
             temporary.unlink()
