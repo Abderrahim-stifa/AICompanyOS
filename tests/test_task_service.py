@@ -41,3 +41,31 @@ def test_invalid_task_input_is_rejected(temp_db):
     service = TaskService(temp_db, default_currency="MAD")
     with pytest.raises(ValueError):
         service.create_task({"title": ""})
+
+
+def test_soft_delete_and_restore_preserve_task_through_service(temp_db, sample_task):
+    service = TaskService(temp_db, default_currency="MAD")
+
+    deleted = service.soft_delete_task(sample_task["id"], user_name="Owner")
+    assert deleted["deleted_at"] is not None
+    assert [task["id"] for task in service.list_deleted_tasks()] == [sample_task["id"]]
+
+    restored = service.restore_task(sample_task["id"], user_name="Restorer")
+    assert restored["deleted_at"] is None
+    assert service.list_deleted_tasks() == []
+    actions = [event["action"] for event in temp_db.list_system_logs()]
+    assert actions[:2] == ["RESTORE", "DELETE"]
+
+
+def test_task_lifecycle_status_and_result_are_validated(temp_db, sample_task):
+    service = TaskService(temp_db, default_currency="MAD")
+
+    with pytest.raises(ValueError):
+        service.set_task_status(sample_task["id"], "not-a-status")
+
+    completed = service.save_task_result(sample_task["id"], "Execution summary")
+    assert completed["result"] == "Execution summary"
+    assert completed["status"] == "done"
+
+    with pytest.raises(ValueError):
+        service.save_task_result(sample_task["id"], "   ")
