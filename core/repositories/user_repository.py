@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
-import hashlib
 import json
 
 
@@ -51,6 +50,30 @@ class UserRepository:
             ).fetchone()
         return dict(row) if row else None
 
+    def create_first_admin(self, username, display_name, password_hash, actor="bootstrap"):
+        """Atomically create the initial administrator; concurrent bootstraps cannot race."""
+        now = _now()
+        with self.database.connect(immediate=True) as conn:
+            if conn.execute("SELECT 1 FROM users LIMIT 1").fetchone() is not None:
+                return None
+            role_row = conn.execute(
+                "SELECT id FROM roles WHERE name = 'administrator'"
+            ).fetchone()
+            cur = conn.execute(
+                """INSERT INTO users
+                   (username, display_name, password_hash, role_id, created_at, updated_at)
+                   VALUES (?, ?, ?, ?, ?, ?)""",
+                (username, display_name, password_hash, role_row["id"], now, now),
+            )
+            user_id = cur.lastrowid
+            row = conn.execute(
+                """SELECT u.id, u.username, u.display_name, r.name AS role, u.is_active,
+                          u.created_at FROM users u JOIN roles r ON r.id = u.role_id
+                   WHERE u.id = ?""", (user_id,)
+            ).fetchone()
+            self._audit(conn, "CREATE", "USER", user_id, actor, new=dict(row))
+        return dict(row)
+
     def create_user(self, username, display_name, password_hash, role, actor):
         now = _now()
         with self.database.connect(immediate=True) as conn:
@@ -87,6 +110,17 @@ class UserRepository:
                 if role_row is None:
                     raise ValueError("unknown role")
                 role_id = role_row["id"]
+            target_role = role if role is not None else old["role"]
+            target_active = bool(old["is_active"]) if is_active is None else bool(is_active)
+            if old["role"] == "administrator" and bool(old["is_active"]) and (
+                target_role != "administrator" or not target_active
+            ):
+                active_admins = conn.execute(
+                    """SELECT COUNT(*) FROM users u JOIN roles r ON r.id = u.role_id
+                       WHERE r.name = 'administrator' AND u.is_active = 1"""
+                ).fetchone()[0]
+                if active_admins <= 1:
+                    raise ValueError("the last active administrator cannot be demoted or deactivated")
             if role_id is not None:
                 conn.execute("UPDATE users SET role_id = ?, updated_at = ? WHERE id = ?",
                              (role_id, _now(), user_id))
