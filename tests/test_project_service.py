@@ -59,7 +59,16 @@ def test_project_service_rejects_invalid_status(temp_db):
 def test_project_service_delete_preserves_task_and_audits_unlink(temp_db):
     service = ProjectService(ProjectRepository(temp_db))
     project = service.create_project({"name": "Website"})
-    task = temp_db.add_task({"title": "Linked task", "project_id": project["id"]})
+    task = temp_db.add_task({
+        "title": "Linked task",
+        "description": "Task linked to project for deletion safety test",
+        "source": "pytest",
+        "category": "test",
+        "price": 0,
+        "currency": "MAD",
+        "priority": "normal",
+        "project_id": project["id"],
+    })
     service.delete_project(project["id"], user_name="reviewer")
     assert temp_db.get_task(task["id"])["project_id"] is None
     assert service.list_projects() == []
