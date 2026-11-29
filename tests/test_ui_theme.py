@@ -178,3 +178,19 @@ def test_login_subtitle_and_footer_keep_dark_text_on_ivory():
     assert 'color:#123f3a;font-size:1.2rem;font-weight:800' in auth_source
     assert 'color:#263a32' in auth_source
     assert 'font-size:15px; font-weight:600' in auth_source
+
+
+def test_scrollbars_have_visible_contrast_on_main_canvas_and_sidebar():
+    with patch("core.ui_theme.st.markdown") as markdown:
+        apply_custom_theme()
+
+    css = markdown.call_args.args[0]
+    assert "scrollbar-width: auto !important" in css
+    assert "scrollbar-color: #245c8f #e8e0d1 !important" in css
+    assert "*::-webkit-scrollbar-thumb" in css
+    assert "background-color: #245c8f" in css
+    assert '[data-testid="stSidebar"] *::-webkit-scrollbar-thumb' in css
+    assert "background-color: #f0cf83" in css
+    assert "*::-webkit-scrollbar-thumb:hover" in css
+    assert "width: 18px" in css
+    assert "min-height: 44px" in css
