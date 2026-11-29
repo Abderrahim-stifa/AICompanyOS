@@ -93,6 +93,48 @@ def apply_custom_theme() -> None:
             background: rgba(255,255,255,.13) !important;
             border-right: 3px solid var(--z-brass);
         }
+        /* Keep Streamlit page icons legible in RTL navigation across emoji fonts. */
+        [data-testid="stSidebar"] [data-testid="stSidebarNav"] a {
+            display: flex !important;
+            align-items: center !important;
+            gap: .7rem !important;
+            color: #fffdf7 !important;
+        }
+        [data-testid="stSidebar"] [data-testid="stSidebarNav"] a > span:first-child,
+        [data-testid="stSidebar"] [data-testid="stSidebarNav"] a [aria-hidden="true"] {
+            color: #f0cf83 !important;
+            -webkit-text-fill-color: #f0cf83 !important;
+            font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif !important;
+            font-size: 1.2rem !important;
+            line-height: 1.2 !important;
+            opacity: 1 !important;
+            visibility: visible !important;
+            min-width: 1.45rem !important;
+            text-align: center !important;
+        }
+        /* Form submit buttons use a different Streamlit test id than ordinary buttons. */
+        .stApp [data-testid="stFormSubmitButton"] button,
+        .stApp [data-testid="stFormSubmitButton"] button *,
+        .stApp form button[type="submit"],
+        .stApp form button[type="submit"] * {
+            background-color: var(--z-green) !important;
+            color: #ffffff !important;
+            -webkit-text-fill-color: #ffffff !important;
+            font-weight: 800 !important;
+        }
+        .stApp [data-testid="stForm"] [data-testid="stWidgetLabel"],
+        .stApp [data-testid="stForm"] [data-testid="stWidgetLabel"] *,
+        .stApp [data-testid="stForm"] label,
+        .stApp [data-testid="stForm"] label * {
+            color: var(--z-ink) !important;
+            -webkit-text-fill-color: var(--z-ink) !important;
+            font-weight: 700 !important;
+        }
+        .stApp [data-testid="stForm"] input {
+            min-height: 3rem !important;
+            border: 1.5px solid #68796f !important;
+        }
+
         /* Navigation icons use explicit brass contrast and stable sizing. */
         [data-testid="stSidebar"] [data-testid="stSidebarNav"] svg,
         [data-testid="stSidebar"] [data-testid="stSidebarNav"] [data-testid="stIconMaterial"],
