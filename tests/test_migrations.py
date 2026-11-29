@@ -101,7 +101,10 @@ def test_database_init_preserves_existing_rows_and_applies_versioned_indexes(tmp
         versions = conn.execute("SELECT version FROM schema_migrations").fetchall()
         indexes = {row["name"] for row in conn.execute("PRAGMA index_list(clients)")}
     assert tuple(saved) == ("Legacy client", "legacy@example.test")
-    assert [row["version"] for row in versions] == ["0001_add_query_indexes.sql", "0002"]
+    assert [row["version"] for row in versions] == ["0001_add_query_indexes.sql", "0002", "0003"]
+    with database.connect() as conn:
+        tables = {row["name"] for row in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+    assert {"users", "roles", "permissions", "role_permissions", "user_sessions", "login_throttles"}.issubset(tables)
     assert "idx_clients_name" in indexes
 
 
