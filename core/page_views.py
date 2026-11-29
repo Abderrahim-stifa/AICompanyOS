@@ -232,8 +232,33 @@ def page_dashboard(company: Company) -> None:
         {"الوكيل": item["name_ar"], "عدد المهام": item["task_count"]}
         for item in role_overview
     ])
-    agent_fig = px.bar(agent_counts, x="الوكيل", y="عدد المهام", title="المهام حسب الوكيل")
-    st.plotly_chart(agent_fig, width="stretch")
+    if not agent_counts.empty and int(agent_counts["عدد المهام"].sum()) > 0:
+        agent_fig = px.bar(
+            agent_counts,
+            x="الوكيل",
+            y="عدد المهام",
+            title="المهام حسب الوكيل",
+            text="عدد المهام",
+        )
+        agent_fig.update_traces(
+            marker_color="#176b62",
+            textposition="outside",
+            cliponaxis=False,
+        )
+        agent_fig.update_layout(
+            font={"family": "Cairo, sans-serif", "size": 14, "color": "#17211e"},
+            title_font={"size": 20, "color": "#123f3a"},
+            paper_bgcolor="rgba(0,0,0,0)",
+            plot_bgcolor="rgba(255,253,248,0.92)",
+            xaxis={"title": "الوكيل", "tickfont": {"color": "#17211e", "size": 13}},
+            yaxis={"title": "عدد المهام", "tickfont": {"color": "#17211e", "size": 13},
+                   "rangemode": "tozero", "dtick": 1, "gridcolor": "#d8cfbd"},
+            margin={"l": 30, "r": 20, "t": 65, "b": 70},
+            showlegend=False,
+        )
+        st.plotly_chart(agent_fig, width="stretch")
+    else:
+        st.info("لا توجد مهام مسندة إلى الوكلاء بعد؛ سيظهر الرسم هنا عند تسجيل أول مهمة.")
 
     left, right = st.columns(2)
     with left:
