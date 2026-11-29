@@ -94,13 +94,17 @@ def test_page_brand_banner_uses_zellij_mark_not_legacy_pink_robot():
     assert "#a88bd0" not in page_views
 
 
-def test_center_texture_is_subtle_for_readability():
+def test_main_canvas_stays_plain_for_readability_and_zellij_is_confined_to_sidebar():
     with patch("core.ui_theme.st.markdown") as markdown:
         apply_custom_theme()
 
     css = markdown.call_args.args[0]
-    assert "stroke-opacity='.035'" in css
-    assert "stroke-opacity='.075'" not in css
+    main_canvas = css.split("/* Sidebar:", 1)[0]
+    sidebar = css.split("/* Sidebar:", 1)[1]
+    assert "background-image: none !important" in main_canvas
+    assert "background-image: url(" not in main_canvas
+    assert "background-image: url(" in sidebar
+    assert "stroke-opacity='.20'" in sidebar
 
 
 
