@@ -80,6 +80,40 @@ class TaskService(BaseService, ITaskService):
             )
         return result
 
+    def soft_delete_task(self, task_id, user_name="system"):
+        task_id = clean_id(task_id, "task id")
+        user_name = clean_text(user_name, "user_name", max_len=100)
+        return self.task_repository.soft_delete(task_id, user_name=user_name)
+
+    def restore_task(self, task_id, user_name="system"):
+        task_id = clean_id(task_id, "task id")
+        user_name = clean_text(user_name, "user_name", max_len=100)
+        return self.task_repository.restore(task_id, user_name=user_name)
+
+    def list_deleted_tasks(self):
+        return self.task_repository.list_deleted()
+
+    def assign_role_agent(self, task_id, agent_key, user_name="system"):
+        task_id = clean_id(task_id, "task id")
+        agent_key = clean_text(agent_key, "agent key", max_len=80)
+        user_name = clean_text(user_name, "user_name", max_len=100)
+        return self.task_repository.assign_role_agent(task_id, agent_key, user_name=user_name)
+
+    def unassign_role_agent(self, task_id, user_name="system"):
+        task_id = clean_id(task_id, "task id")
+        user_name = clean_text(user_name, "user_name", max_len=100)
+        return self.task_repository.unassign_role_agent(task_id, user_name=user_name)
+
+    def set_task_status(self, task_id, status):
+        task_id = clean_id(task_id, "task id")
+        status = clean_choice(status, "status", TASK_STATUSES)
+        return self.task_repository.set_status(task_id, status)
+
+    def save_task_result(self, task_id, result):
+        task_id = clean_id(task_id, "task id")
+        result = clean_text(result, "result", max_len=20000)
+        return self.task_repository.save_result(task_id, result)
+
     def get_task(self, task_id):
         return self.task_repository.get_by_id(clean_id(task_id, "task id"))
 
