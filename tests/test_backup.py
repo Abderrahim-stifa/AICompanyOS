@@ -140,10 +140,6 @@ class BackupTests(unittest.TestCase):
             auto_backup_if_needed(str(self.db), str(self.root / "automatic"), 0)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
     def test_restore_revokes_sessions_captured_in_backup(self):
         from core.database import Database
         from core.services.user_service import UserService
@@ -198,3 +194,9 @@ if __name__ == "__main__":
             [row["title"] for row in restored.list_tasks()],
             ["Backup-tested delivery"],
         )
+
+
+if __name__ == "__main__":
+    unittest.main()
+
+
