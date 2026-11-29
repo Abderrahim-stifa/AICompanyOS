@@ -291,7 +291,7 @@ def apply_custom_theme() -> None:
             outline-offset: 2px !important;
         }
 
-        /* Visible, usable scrollbars: muted green on ivory and brass on zellij.
+        /* Visible, usable scrollbars: high-contrast blue on ivory and bright brass on zellij.
            Keep native overflow and scrolling behavior intact for mouse, touch and keyboard. */
         html, body, .stApp, [data-testid="stAppViewContainer"],
         [data-testid="stMain"], [data-testid="stSidebar"] {
@@ -313,11 +313,11 @@ def apply_custom_theme() -> None:
             min-height: 44px;
         }
         *::-webkit-scrollbar-thumb:hover {
-            background-color: #245c8f;
+            background-color: #17436c;
         }
         [data-testid="stSidebar"],
         [data-testid="stSidebar"] * {
-            scrollbar-color: #c9a65c #123f3a !important;
+            scrollbar-color: #f0cf83 #123f3a !important;
         }
         [data-testid="stSidebar"] *::-webkit-scrollbar-track {
             background: #123f3a;
