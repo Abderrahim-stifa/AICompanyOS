@@ -142,3 +142,35 @@ def test_login_screen_uses_dark_readable_text_on_light_background():
     assert "color:#34443d" in auth_source
     assert "#c4b5fd" not in auth_source
     assert "#94a3b8" not in auth_source
+
+
+
+def test_login_form_controls_and_sidebar_emoji_have_explicit_contrast():
+    with patch("core.ui_theme.st.markdown") as markdown:
+        apply_custom_theme()
+
+    css = markdown.call_args.args[0]
+    assert '[data-testid="stFormSubmitButton"] button' in css
+    assert 'form button[type="submit"] *' in css
+    assert "color: #ffffff !important" in css
+    assert '"Noto Color Emoji"' in css
+    assert "font-size: 1.2rem !important" in css
+
+
+def test_agent_dashboard_does_not_render_empty_zero_range_chart():
+    page_views = (Path(__file__).resolve().parents[1] / "core" / "page_views.py").read_text(
+        encoding="utf-8"
+    )
+    assert 'int(agent_counts["عدد المهام"].sum()) > 0' in page_views
+    assert "لا توجد مهام مسندة إلى الوكلاء بعد" in page_views
+    assert '"rangemode": "tozero"' in page_views
+    assert '"color": "#17211e"' in page_views
+
+
+def test_login_subtitle_and_footer_keep_dark_text_on_ivory():
+    auth_source = (Path(__file__).resolve().parents[1] / "core" / "auth.py").read_text(
+        encoding="utf-8"
+    )
+    assert 'color:#123f3a;font-size:1.2rem;font-weight:800' in auth_source
+    assert 'color:#263a32' in auth_source
+    assert 'font-size:15px; font-weight:600' in auth_source
