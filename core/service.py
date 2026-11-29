@@ -71,35 +71,25 @@ class Company:
         return self.task_service.delete_task(task_id, user_name=user_name)
 
     def soft_delete_task(self, task_id, user_name: str = "system") -> dict:
-        task_id = clean_id(task_id, "task id")
-        user_name = clean_text(user_name, "user_name", max_len=100)
-        return self.db.soft_delete_task(task_id, user_name=user_name)
+        return self.task_service.soft_delete_task(task_id, user_name=user_name)
 
     def restore_task(self, task_id, user_name: str = "system") -> dict:
-        task_id = clean_id(task_id, "task id")
-        user_name = clean_text(user_name, "user_name", max_len=100)
-        return self.db.restore_task(task_id, user_name=user_name)
+        return self.task_service.restore_task(task_id, user_name=user_name)
+
+    def list_deleted_tasks(self) -> list[dict]:
+        return self.task_service.list_deleted_tasks()
 
     def assign_role_agent(self, task_id, agent_key: str, user_name: str = "system") -> dict:
-        task_id = clean_id(task_id, "task id")
-        agent_key = clean_text(agent_key, "agent key", max_len=80)
-        user_name = clean_text(user_name, "user_name", max_len=100)
-        return self.db.assign_role_agent(task_id, agent_key, user_name=user_name)
+        return self.task_service.assign_role_agent(task_id, agent_key, user_name=user_name)
 
     def unassign_role_agent(self, task_id, user_name: str = "system") -> dict:
-        task_id = clean_id(task_id, "task id")
-        user_name = clean_text(user_name, "user_name", max_len=100)
-        return self.db.unassign_role_agent(task_id, user_name=user_name)
+        return self.task_service.unassign_role_agent(task_id, user_name=user_name)
 
     def set_task_status(self, task_id, status: str) -> dict:
-        task_id = clean_id(task_id, "task id")
-        status = clean_choice(status, "status", TASK_STATUSES)
-        return self.db.set_task_status(task_id, status)
+        return self.task_service.set_task_status(task_id, status)
 
     def save_task_result(self, task_id, result: str) -> dict:
-        task_id = clean_id(task_id, "task id")
-        result = clean_text(result, "result", max_len=20000)
-        return self.db.save_task_result(task_id, result)
+        return self.task_service.save_task_result(task_id, result)
 
     # invoices and payments
     def create_invoice(self, task_id, due_date=None, notes="", user_name="system") -> dict:
