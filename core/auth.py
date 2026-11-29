@@ -98,8 +98,8 @@ def _render_copyright_footer() -> None:
     """Render the author attribution at the bottom of the login screen."""
     st.markdown(
         "<div style='text-align:center; margin:38px auto 18px; padding:14px 8px; "
-        "border-top:1px solid #a99f8b; color:#34443d; "
-        "font-size:14px; line-height:1.9'>"
+        "border-top:1px solid #a99f8b; color:#263a32; "
+        "font-size:15px; font-weight:600; line-height:1.9'>"
         "AICompanyOS · © 2026 Abderrahim Stifa<br>"
         "All rights reserved.</div>",
         unsafe_allow_html=True,
@@ -114,7 +114,7 @@ def show_login() -> bool:
         """
         <div style="max-width:520px;margin:8vh auto 1rem;text-align:center">
           <div style="font-size:2.4rem;font-weight:800">AICompanyOS</div>
-          <div style="color:#123f3a;font-size:1.1rem;font-weight:700;line-height:1.7">منصة إدارة الأعمال والوكلاء الذكيين</div>
+          <div style="color:#123f3a;font-size:1.2rem;font-weight:800;line-height:1.8;margin-top:8px">منصة إدارة الأعمال والوكلاء الذكيين</div>
         </div>
         """,
         unsafe_allow_html=True,
