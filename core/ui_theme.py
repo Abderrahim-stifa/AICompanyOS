@@ -296,21 +296,21 @@ def apply_custom_theme() -> None:
         html, body, .stApp, [data-testid="stAppViewContainer"],
         [data-testid="stMain"], [data-testid="stSidebar"] {
             scrollbar-width: auto !important;
-            scrollbar-color: #60786b #e8e0d1 !important;
+            scrollbar-color: #245c8f #e8e0d1 !important;
         }
         *::-webkit-scrollbar {
-            width: 13px;
-            height: 13px;
+            width: 18px;
+            height: 18px;
         }
         *::-webkit-scrollbar-track {
             background: #e8e0d1;
             border-radius: 8px;
         }
         *::-webkit-scrollbar-thumb {
-            background-color: #60786b;
+            background-color: #245c8f;
             border: 3px solid #e8e0d1;
             border-radius: 8px;
-            min-height: 36px;
+            min-height: 44px;
         }
         *::-webkit-scrollbar-thumb:hover {
             background-color: #245c8f;
@@ -323,11 +323,11 @@ def apply_custom_theme() -> None:
             background: #123f3a;
         }
         [data-testid="stSidebar"] *::-webkit-scrollbar-thumb {
-            background-color: #c9a65c;
-            border-color: #123f3a;
+            background-color: #f0cf83;
+            border: 3px solid #123f3a;
         }
         [data-testid="stSidebar"] *::-webkit-scrollbar-thumb:hover {
-            background-color: #f0cf83;
+            background-color: #fff0bd;
         }
 
         /* Tabs, expanders, forms, metrics and data surfaces. */
