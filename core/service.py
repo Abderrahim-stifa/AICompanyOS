@@ -233,14 +233,12 @@ class Company:
         )
 
     def set_project_status(self, project_id, status, user_name: str = "system") -> None:
-        self.db.set_project_status(
-            clean_id(project_id, "project id"),
-            clean_choice(status, "status", PROJECT_STATUSES),
+        self.project_service.set_project_status(
+            project_id, status,
             user_name=clean_text(user_name, "user_name", max_len=100),
         )
 
     def delete_project(self, project_id, user_name: str = "system") -> None:
-        self.db.delete_project(
-            clean_id(project_id, "project id"),
-            user_name=clean_text(user_name, "user_name", max_len=100),
+        self.project_service.delete_project(
+            project_id, user_name=clean_text(user_name, "user_name", max_len=100)
         )

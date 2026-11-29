@@ -11,6 +11,9 @@ class ProjectRepository:
     def update(self, project_id, data, user_name="system"):
         return self.database.update_project(project_id, data, user_name=user_name)
 
+    def set_status(self, project_id, status, user_name="system"):
+        return self.database.set_project_status(project_id, status, user_name=user_name)
+
     def delete(self, project_id, user_name="system"):
         return self.database.delete_project(project_id, user_name=user_name)
 
