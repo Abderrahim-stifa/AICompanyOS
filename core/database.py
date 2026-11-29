@@ -1004,14 +1004,23 @@ class Database:
             # temporary reference; the legal number exists only once issued.
             year = int(now[:4])
             conn.execute(
-                """INSERT INTO invoice_sequences (year, last_number) VALUES (?, 1)
-                   ON CONFLICT(year) DO UPDATE SET last_number = last_number + 1""",
+                """INSERT INTO invoice_sequences (year, last_number) VALUES (?, 0)
+                   ON CONFLICT(year) DO NOTHING""",
                 (year,),
             )
             sequence = conn.execute(
                 "SELECT last_number FROM invoice_sequences WHERE year = ?", (year,)
             ).fetchone()["last_number"]
-            legal_number = f"INV-{year}-{sequence:06d}"
+            # Defensive: never hand out a number that is already taken (e.g. after a
+            # restore or a manual edit); skipping is safer than failing the issue.
+            while True:
+                sequence += 1
+                legal_number = f"INV-{year}-{sequence:06d}"
+                if not conn.execute("SELECT 1 FROM invoices WHERE invoice_number = ?",
+                                    (legal_number,)).fetchone():
+                    break
+            conn.execute("UPDATE invoice_sequences SET last_number = ? WHERE year = ?",
+                         (sequence, year))
             conn.execute(
                 """UPDATE invoices SET status = 'issued', issue_date = ?, invoice_number = ?,
                           updated_at = ? WHERE id = ?""",

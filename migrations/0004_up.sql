@@ -7,3 +7,11 @@ CREATE TABLE IF NOT EXISTS invoice_sequences (
     year INTEGER PRIMARY KEY,
     last_number INTEGER NOT NULL CHECK (last_number >= 0)
 );
+-- Seed the counter from numbers already in the new INV-YYYY-NNNNNN shape so that
+-- re-applying this migration after a rollback never reuses an existing number.
+INSERT OR REPLACE INTO invoice_sequences (year, last_number)
+SELECT CAST(substr(invoice_number, 5, 4) AS INTEGER),
+       MAX(CAST(substr(invoice_number, 10) AS INTEGER))
+FROM invoices
+WHERE invoice_number GLOB 'INV-[0-9][0-9][0-9][0-9]-[0-9][0-9][0-9][0-9][0-9][0-9]'
+GROUP BY 1;

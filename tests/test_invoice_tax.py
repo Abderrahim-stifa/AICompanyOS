@@ -197,3 +197,28 @@ def test_saved_invoice_html_escapes_user_text(temp_db):
 def test_saved_invoice_html_rejects_drafts(temp_db):
     with pytest.raises(ValueError, match="issued"):
         generate_saved_invoice_html(_draft(temp_db), "Acme")
+
+
+# ---- rollback / re-apply safety ---------------------------------------------------
+def test_reapplying_the_migration_after_rollback_never_reuses_numbers(tmp_path):
+    from core.database import Database
+    from core.migrations import rollback_migration
+
+    db = Database(str(tmp_path / "r.db"))
+    db.init()
+    first = db.issue_invoice(_draft(db)["id"])
+    with db.connect() as conn:
+        for version in ("0006", "0005", "0004"):
+            rollback_migration(conn, version)
+    Database(str(tmp_path / "r.db")).init()  # re-apply everything
+    again = Database(str(tmp_path / "r.db"))
+    second = again.issue_invoice(_draft(again)["id"])
+    assert first["invoice_number"] == f"INV-{YEAR}-000001"
+    assert second["invoice_number"] == f"INV-{YEAR}-000002"
+
+
+def test_issue_skips_a_number_that_is_already_taken(temp_db):
+    temp_db.issue_invoice(_draft(temp_db)["id"])
+    with temp_db.connect() as conn:  # counter lost, e.g. restored from an older backup
+        conn.execute("DELETE FROM invoice_sequences")
+    assert temp_db.issue_invoice(_draft(temp_db)["id"])["invoice_number"] == f"INV-{YEAR}-000002"
