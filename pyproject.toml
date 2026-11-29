@@ -13,6 +13,7 @@ dependencies = [
     "streamlit>=1.50",
     "pandas",
     "plotly",
+    "argon2-cffi>=23.1",
 ]
 
 [project.optional-dependencies]
