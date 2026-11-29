@@ -160,6 +160,7 @@ def restore_backup(backup_file: str, db_path: str) -> Path | None:
                 )
             if "login_throttles" in tables:
                 check.execute("DELETE FROM login_throttles")
+            check.commit()
         finally:
             check.close()
         os.replace(temporary, target)
