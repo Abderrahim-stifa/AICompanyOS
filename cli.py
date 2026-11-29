@@ -9,10 +9,13 @@ Examples:
     python cli.py summary
     python cli.py backup
     python cli.py serve
+    python cli.py create-user alice --role accountant   # prompts for the password
+    python cli.py users
 """
 from __future__ import annotations
 
 import argparse
+import getpass
 import hmac
 import json
 import re
@@ -23,7 +26,9 @@ from urllib.parse import parse_qs, urlsplit
 from core import agents as agents_mod
 from core import backup as backup_mod
 from core.logs import get_logger
+from core.permissions import ROLES
 from core.service import Company
+from core.users import UserStore
 from core.validator import (
     TASK_STATUSES,
     ValidationError,
@@ -216,8 +221,36 @@ def build_parser() -> argparse.ArgumentParser:
     r = sub.add_parser("restore", help="restore a database backup")
     r.add_argument("file")
 
+    sub.add_parser("users", help="list user accounts")
+
+    cu = sub.add_parser("create-user", help="create a user account (password is prompted)")
+    cu.add_argument("username")
+    cu.add_argument("--role", choices=ROLES, required=True)
+
+    sp = sub.add_parser("set-password", help="reset a user's password (prompted)")
+    sp.add_argument("username")
+
+    for name, help_text in (("activate-user", "re-enable a user"),
+                            ("deactivate-user", "disable a user")):
+        ua = sub.add_parser(name, help=help_text)
+        ua.add_argument("username")
+
     sub.add_parser("serve", help="run the JSON HTTP API")
     return p
+
+
+def _prompt_password() -> str:
+    first = getpass.getpass("Password: ")
+    if first != getpass.getpass("Repeat password: "):
+        raise ValueError("passwords do not match")
+    return first
+
+
+def _find_user(store: UserStore, username: str) -> dict:
+    for user in store.list_users():
+        if user["username"].lower() == username.strip().lower():
+            return user
+    raise LookupError(f"user not found: {username}")
 
 
 def show(obj) -> None:
@@ -259,6 +292,22 @@ def main(argv=None) -> int:
         elif args.cmd == "restore":
             backup_mod.restore_backup(args.file, s.db_path)
             print("restored")
+        elif args.cmd in {"users", "create-user", "set-password",
+                          "activate-user", "deactivate-user"}:
+            store = UserStore(company.db)
+            if args.cmd == "users":
+                show(store.list_users())
+            elif args.cmd == "create-user":
+                show(store.create_user(args.username, _prompt_password(), args.role,
+                                       actor="cli"))
+            elif args.cmd == "set-password":
+                store.change_password(_find_user(store, args.username)["id"],
+                                      _prompt_password(), actor="cli")
+                print("password updated")
+            else:
+                active = args.cmd == "activate-user"
+                show(store.set_active(_find_user(store, args.username)["id"], active,
+                                      actor="cli"))
         elif args.cmd == "serve":
             serve(company)
     except (ValidationError, LookupError, FileNotFoundError, ValueError) as exc:

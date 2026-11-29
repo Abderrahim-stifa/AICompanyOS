@@ -8,14 +8,50 @@ from __future__ import annotations
 
 import hmac
 import os
+import sqlite3
+from pathlib import Path
 
 import streamlit as st
 
+from core.database import Database
 from core.login_throttle import from_env as _throttle_from_env
+from core.permissions import set_role
+from core.settings import load_settings
+from core.users import UserStore
 
 _AUTHENTICATED_KEY = "aicos_authenticated"
 _AUTH_USERNAME_KEY = "aicos_authenticated_username"
+_ROLE_KEY = "aicos_role"
+_SOURCE_KEY = "aicos_auth_source"  # "db" for user accounts, "shared" for env credentials
 _THROTTLE = _throttle_from_env()
+
+
+def _db_user_store() -> UserStore | None:
+    """Return the user store if the database exists and has the users table.
+
+    Returns None (shared-login mode) on a fresh install, so authentication
+    never creates or modifies the database by itself.
+    """
+    try:
+        path = load_settings().db_path
+        if path != ":memory:" and not Path(path).exists():
+            return None
+        store = UserStore(Database(path))
+        store.count_users()
+        return store
+    except (sqlite3.Error, OSError):
+        return None
+
+
+def _clear_session() -> None:
+    for key in (_AUTHENTICATED_KEY, _AUTH_USERNAME_KEY, _ROLE_KEY, _SOURCE_KEY, "username"):
+        st.session_state.pop(key, None)
+    set_role(None)
+
+
+def current_role() -> str | None:
+    """Role of the authenticated session, or None when not signed in."""
+    return st.session_state.get(_ROLE_KEY)
 
 
 def login_lockout_remaining() -> int:
@@ -46,25 +82,73 @@ def _configured_credentials() -> tuple[str, str]:
 
 
 def is_authenticated() -> bool:
-    """Return whether the current session has a valid authenticated identity."""
+    """Return whether the current session has a valid authenticated identity.
+
+    Account sessions are re-validated against the database on every run, so
+    deactivating a user or changing a role takes effect immediately.
+    """
+    if st.session_state.get(_AUTHENTICATED_KEY) is not True:
+        return False
+    username = st.session_state.get(_AUTH_USERNAME_KEY)
+    source = st.session_state.get(_SOURCE_KEY, "shared")
+
+    if source == "db":
+        store = _db_user_store()
+        user = store.get_active_by_username(username) if store else None
+        if user is None:
+            _clear_session()
+            return False
+        st.session_state[_ROLE_KEY] = user["role"]
+        return True
+
     configured_username, configured_password = _configured_credentials()
     if not configured_username or not configured_password:
-        st.session_state.pop(_AUTHENTICATED_KEY, None)
-        st.session_state.pop(_AUTH_USERNAME_KEY, None)
+        _clear_session()
         return False
+    store = _db_user_store()
+    if store is not None and store.has_active_admin():
+        # The shared login is retired once a real administrator exists.
+        _clear_session()
+        return False
+    if username != configured_username:
+        return False
+    st.session_state[_ROLE_KEY] = "admin"
+    return True
 
-    return (
-        st.session_state.get(_AUTHENTICATED_KEY) is True
-        and st.session_state.get(_AUTH_USERNAME_KEY) == configured_username
-    )
+
+def _login_with_account(store: UserStore, username: str, password: str) -> bool:
+    user = store.authenticate(username, password)
+    if user is None:
+        return False
+    st.session_state[_AUTHENTICATED_KEY] = True
+    st.session_state[_AUTH_USERNAME_KEY] = user["username"]
+    st.session_state[_SOURCE_KEY] = "db"
+    st.session_state[_ROLE_KEY] = user["role"]
+    st.session_state["username"] = user["username"]
+    return True
 
 
 def authenticate(username: str, password: str) -> bool:
-    """Validate credentials using constant-time comparisons."""
+    """Validate credentials: user accounts first, then the shared env login.
+
+    The shared login only works while no active administrator account exists,
+    so it doubles as the bootstrap and lock-out recovery path.
+    """
+    if _THROTTLE.retry_after():
+        return False
+
+    store = _db_user_store()
+    if store is not None and store.count_users() > 0:
+        if _login_with_account(store, username, password):
+            _THROTTLE.record_success()
+            return True
+        if store.has_active_admin():
+            _THROTTLE.record_failure()
+            return False
+
     expected_username, expected_password = _configured_credentials()
     if not expected_username or not expected_password:
-        return False
-    if _THROTTLE.retry_after():
+        _THROTTLE.record_failure()
         return False
 
     username_ok = hmac.compare_digest(
@@ -79,6 +163,8 @@ def authenticate(username: str, password: str) -> bool:
         _THROTTLE.record_success()
         st.session_state[_AUTHENTICATED_KEY] = True
         st.session_state[_AUTH_USERNAME_KEY] = expected_username
+        st.session_state[_SOURCE_KEY] = "shared"
+        st.session_state[_ROLE_KEY] = "admin"
         st.session_state["username"] = expected_username
         return True
 
@@ -88,9 +174,7 @@ def authenticate(username: str, password: str) -> bool:
 
 def logout() -> None:
     """Clear authentication state for the current browser session."""
-    st.session_state.pop(_AUTHENTICATED_KEY, None)
-    st.session_state.pop(_AUTH_USERNAME_KEY, None)
-    st.session_state.pop("username", None)
+    _clear_session()
 
 
 
@@ -121,7 +205,9 @@ def show_login() -> bool:
     )
 
     configured_username, configured_password = _configured_credentials()
-    if not configured_username or not configured_password:
+    store = _db_user_store()
+    has_accounts = bool(store and store.count_users() > 0)
+    if not has_accounts and (not configured_username or not configured_password):
         st.error(
             "لم يتم إعداد بيانات الدخول. عيّن AICOS_AUTH_USERNAME و"
             "AICOS_AUTH_PASSWORD في متغيرات البيئة، أو أضفهما إلى "

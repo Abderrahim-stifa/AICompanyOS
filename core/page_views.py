@@ -26,6 +26,7 @@ from core.task_search import search_tasks
 from core.ui_helpers import notify_and_refresh
 from core.ui_theme import apply_custom_theme
 from core.validator import CURRENCIES, PROJECT_STATUSES, TASK_STATUSES, ValidationError
+from core.permissions import PermissionDenied, check as check_permission
 from pages.logs_page import show_logs_page
 from pages.audit_page import show_audit_page
 
@@ -1205,6 +1206,7 @@ def page_finance(company: Company) -> None:
 
 
 def page_settings(company: Company) -> None:
+    check_permission("settings.manage")
     st.header("⚙️ الإعدادات والنسخ الاحتياطي")
     restore_notice = st.session_state.pop("backup_restore_notice", None)
     if restore_notice:
@@ -1332,4 +1334,7 @@ def render_page(company: Company, page_function) -> None:
       <div><div class="brand-name">{__COMPANY_NAME__}</div><div class="brand-tagline">AI Business Operating System · v{APP_VERSION}</div></div>
     </div><div class="brand-accent"></div>
     """.replace("{__COMPANY_NAME__}", html.escape(preferences["company_name"])).replace("{APP_VERSION}", APP_VERSION), unsafe_allow_html=True)
-    page_function(company)
+    try:
+        page_function(company)
+    except PermissionDenied as exc:
+        st.error(str(exc))

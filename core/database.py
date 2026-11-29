@@ -9,6 +9,7 @@ from pathlib import Path
 
 from .logs import get_logger
 from .migrations import apply_migrations
+from .permissions import requires
 from .validator import TASK_STATUSES, ValidationError
 
 log = get_logger("database")
@@ -214,6 +215,7 @@ class Database:
             conn.close()
 
 
+    @requires("settings.manage")
     def vacuum(self) -> None:
         """Rebuild the SQLite database and reclaim unused pages.
 
@@ -400,6 +402,7 @@ class Database:
         return self.get_task(task_id)
 
     # ---- role-agent run approvals ----
+    @requires("agents.run")
     def create_role_agent_run(self, task_id: int, agent_key: str, plan: dict,
                               requested_by: str = "system") -> dict:
         """Persist a role-agent plan; it cannot be treated as approved execution."""
@@ -458,6 +461,7 @@ class Database:
             ids = [row["id"] for row in conn.execute(query, params)]
         return [self.get_role_agent_run(run_id) for run_id in ids]
 
+    @requires("agents.run")
     def review_role_agent_run(self, run_id: int, decision: str, reviewer: str) -> dict:
         if decision not in {"approved", "rejected"}:
             raise ValidationError("قرار المراجعة غير صالح.")
@@ -490,6 +494,7 @@ class Database:
             )
         return self.get_role_agent_run(run_id)
 
+    @requires("agents.run")
     def complete_role_agent_run(self, run_id: int, result: str, actor: str) -> dict:
         """Record a human-entered outcome after approval; performs no external action."""
         if not isinstance(result, str) or not result.strip():
@@ -878,6 +883,7 @@ class Database:
             conn.execute("DELETE FROM projects WHERE id = ?", (project_id,))
         log.info("project #%s deleted", project_id)
 
+    @requires("settings.manage")
     def seed_demo(self) -> bool:
         """Insert demo rows once. Returns False if the database already has clients."""
         if self.list_clients():
@@ -906,6 +912,7 @@ class Database:
         return True
 
     # ---- activity log ----
+    @requires("agents.run")
     def add_activity(self, agent: str, action: str, task_id: int | None = None) -> None:
         with self.connect() as conn:
             conn.execute(
