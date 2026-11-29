@@ -1,6 +1,6 @@
 """Validated project use-cases with injectable repository and audit logger."""
 from core.repositories.project_repository import ProjectRepository
-from core.validator import clean_id, validate_project
+from core.validator import PROJECT_STATUSES, clean_choice, clean_id, validate_project
 
 
 class ProjectService:
@@ -31,6 +31,16 @@ class ProjectService:
         )
         self._log_external("UPDATE", project_id, user_name, old=old, new=updated)
         return updated
+
+    def set_project_status(self, project_id, status, user_name="system"):
+        project_id = clean_id(project_id, "project id")
+        status = clean_choice(status, "status", PROJECT_STATUSES)
+        old = self.repository.get_by_id(project_id) if self.logger else None
+        self.repository.set_status(project_id, status, user_name=user_name)
+        updated = self.repository.get_by_id(project_id)
+        self._log_external("UPDATE", project_id, user_name, old=old,
+                           new={"status": status, **updated})
+        return None
 
     def delete_project(self, project_id, user_name="system"):
         project_id = clean_id(project_id, "project id")
