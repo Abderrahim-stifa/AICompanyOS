@@ -186,10 +186,11 @@ def test_scrollbars_have_visible_contrast_on_main_canvas_and_sidebar():
 
     css = markdown.call_args.args[0]
     assert "scrollbar-width: auto !important" in css
-    assert "scrollbar-color: #60786b #e8e0d1 !important" in css
+    assert "scrollbar-color: #245c8f #e8e0d1 !important" in css
     assert "*::-webkit-scrollbar-thumb" in css
-    assert "background-color: #60786b" in css
+    assert "background-color: #245c8f" in css
     assert '[data-testid="stSidebar"] *::-webkit-scrollbar-thumb' in css
-    assert "background-color: #c9a65c" in css
+    assert "background-color: #f0cf83" in css
     assert "*::-webkit-scrollbar-thumb:hover" in css
-    assert "overflow: hidden" not in css
+    assert "width: 18px" in css
+    assert "min-height: 44px" in css
