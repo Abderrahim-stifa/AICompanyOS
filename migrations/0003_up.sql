@@ -97,3 +97,13 @@ SELECT r.id, p.id FROM roles r JOIN permissions p
 ON p.permission_key IN ('dashboard.read','clients.read','projects.read','tasks.read',
                         'finance.read','audit.read')
 WHERE r.name = 'auditor';
+
+CREATE TABLE IF NOT EXISTS login_throttles (
+    subject_type TEXT NOT NULL CHECK (subject_type IN ('account', 'ip')),
+    subject_hash TEXT NOT NULL,
+    failed_attempts INTEGER NOT NULL DEFAULT 0 CHECK (failed_attempts >= 0),
+    window_started_at TEXT NOT NULL,
+    locked_until TEXT,
+    PRIMARY KEY (subject_type, subject_hash)
+);
+CREATE INDEX IF NOT EXISTS idx_login_throttles_locked ON login_throttles(locked_until);
