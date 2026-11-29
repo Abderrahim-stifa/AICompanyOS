@@ -46,12 +46,12 @@ def apply_custom_theme() -> None:
         .stApp h2 { font-size: clamp(1.45rem, 2.4vw, 1.85rem) !important; }
         .stApp h3 { font-size: 1.25rem !important; }
 
-        /* Main canvas: warm plaster/ivory, with a quiet Moroccan star lattice. */
+        /* Main canvas: ivory plaster with a quiet, interlocking star-and-cross zellij tessellation. */
         .stApp, [data-testid="stAppViewContainer"] {
             background-color: var(--z-bg) !important;
             color: var(--z-ink) !important;
-            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='192' height='192' viewBox='0 0 192 192'%3E%3Cg fill='none' stroke='%23176b62' stroke-opacity='.035' stroke-width='1.1'%3E%3Cpath d='M80 8 96 48 136 64 96 80 80 120 64 80 24 64 64 48Z'/%3E%3Cpath d='M80 8 120 24 136 64 152 80 136 96 120 136 80 152 40 136 24 96 8 80 24 64 40 24Z'/%3E%3Cpath d='M0 0 40 24 80 8 120 24 160 0 M0 160 40 136 80 152 120 136 160 160'/%3E%3C/g%3E%3Cpath d='M80 38 88 56 106 64 88 72 80 90 72 72 54 64 72 56Z' fill='%23b38a45' fill-opacity='.045'/%3E%3C/svg%3E") !important;
-            background-size: 192px 192px !important;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cg fill='none' stroke='%23245c8f' stroke-opacity='.055' stroke-width='1.15' stroke-linejoin='round'%3E%3Cpath d='M40 0 50 30 80 40 50 50 40 80 30 50 0 40 30 30Z M120 80 130 110 160 120 130 130 120 160 110 130 80 120 110 110Z'/%3E%3Cpath d='M40 0 80 40 120 0 M0 40 40 80 0 120 M80 40 120 80 80 120 40 80 M120 80 160 40 M40 80 80 120 40 160'/%3E%3Cpath d='M40 0H80V40H40Z M80 40H120V80H80Z M0 120H40V160H0Z M120 120H160V160H120Z'/%3E%3C/g%3E%3Cg fill='%234a9b91' fill-opacity='.035'%3E%3Cpath d='M40 8 48 32 72 40 48 48 40 72 32 48 8 40 32 32Z M120 88 128 112 152 120 128 128 120 152 112 128 88 120 112 112Z'/%3E%3C/g%3E%3C/svg%3E") !important;
+            background-size: 160px 160px !important;
         }
         [data-testid="stMain"], [data-testid="stMainBlockContainer"] {
             background: transparent !important;
@@ -69,8 +69,8 @@ def apply_custom_theme() -> None:
         /* Sidebar: dark green glazed tile field; no dark-on-dark action buttons. */
         [data-testid="stSidebar"] {
             background-color: var(--z-green-deep) !important;
-            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96' viewBox='0 0 96 96'%3E%3Cg fill='none' stroke='%23b38a45' stroke-opacity='.19' stroke-width='1'%3E%3Cpath d='M48 3 58 28 83 38 58 48 48 73 38 48 13 38 38 28Z'/%3E%3Cpath d='M48 3 73 13 93 38 83 58 48 93 13 83 3 58 13 38Z'/%3E%3Cpath d='M0 0 13 13 M96 0 83 13 M0 96 13 83 M96 96 83 83'/%3E%3C/g%3E%3C/svg%3E") !important;
-            background-size: 96px 96px !important;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='112' height='112' viewBox='0 0 112 112'%3E%3Cg fill='none' stroke='%23e8c77e' stroke-opacity='.20' stroke-width='1.1' stroke-linejoin='round'%3E%3Cpath d='M28 0 35 21 56 28 35 35 28 56 21 35 0 28 21 21Z M84 56 91 77 112 84 91 91 84 112 77 91 56 84 77 77Z'/%3E%3Cpath d='M28 0 56 28 84 0 M0 28 28 56 0 84 M56 28 84 56 56 84 28 56 M84 56 112 28 M28 56 56 84 28 112'/%3E%3Cpath d='M28 0H56V28H28Z M56 28H84V56H56Z M0 84H28V112H0Z M84 84H112V112H84Z'/%3E%3C/g%3E%3C/svg%3E") !important;
+            background-size: 112px 112px !important;
             border-left: 3px solid var(--z-brass);
         }
         [data-testid="stSidebar"] [data-testid="stMarkdownContainer"],
