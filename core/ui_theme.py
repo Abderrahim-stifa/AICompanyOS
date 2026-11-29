@@ -291,6 +291,45 @@ def apply_custom_theme() -> None:
             outline-offset: 2px !important;
         }
 
+        /* Visible, usable scrollbars: muted green on ivory and brass on zellij.
+           Keep native overflow and scrolling behavior intact for mouse, touch and keyboard. */
+        html, body, .stApp, [data-testid="stAppViewContainer"],
+        [data-testid="stMain"], [data-testid="stSidebar"] {
+            scrollbar-width: auto !important;
+            scrollbar-color: #60786b #e8e0d1 !important;
+        }
+        *::-webkit-scrollbar {
+            width: 13px;
+            height: 13px;
+        }
+        *::-webkit-scrollbar-track {
+            background: #e8e0d1;
+            border-radius: 8px;
+        }
+        *::-webkit-scrollbar-thumb {
+            background-color: #60786b;
+            border: 3px solid #e8e0d1;
+            border-radius: 8px;
+            min-height: 36px;
+        }
+        *::-webkit-scrollbar-thumb:hover {
+            background-color: #245c8f;
+        }
+        [data-testid="stSidebar"],
+        [data-testid="stSidebar"] * {
+            scrollbar-color: #c9a65c #123f3a !important;
+        }
+        [data-testid="stSidebar"] *::-webkit-scrollbar-track {
+            background: #123f3a;
+        }
+        [data-testid="stSidebar"] *::-webkit-scrollbar-thumb {
+            background-color: #c9a65c;
+            border-color: #123f3a;
+        }
+        [data-testid="stSidebar"] *::-webkit-scrollbar-thumb:hover {
+            background-color: #f0cf83;
+        }
+
         /* Tabs, expanders, forms, metrics and data surfaces. */
         [data-testid="stTabs"] button {
             color: var(--z-muted) !important;
