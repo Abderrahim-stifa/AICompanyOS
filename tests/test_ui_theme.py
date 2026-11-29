@@ -139,7 +139,7 @@ def test_accessibility_typography_and_high_contrast_palette_are_explicit():
 def test_login_screen_uses_dark_readable_text_on_light_background():
     auth_source = (Path(__file__).resolve().parents[1] / "core" / "auth.py").read_text(encoding="utf-8")
     assert "color:#123f3a" in auth_source
-    assert "color:#34443d" in auth_source
+    assert "color:#263a32" in auth_source
     assert "#c4b5fd" not in auth_source
     assert "#94a3b8" not in auth_source
 
