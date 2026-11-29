@@ -50,6 +50,7 @@ _NAVIGATION = {
         ("clients", st.Page("pages/clients.py", title="العملاء", icon="👥")),
         ("projects", st.Page("pages/projects.py", title="المشاريع", icon="📂")),
         ("tasks", st.Page("pages/tasks.py", title="المهام", icon="✅")),
+        ("intake", st.Page("pages/intake.py", title="طابور المهام المقترحة", icon="📥")),
     ],
     "الذكاء الاصطناعي": [
         ("agents", st.Page("pages/agents.py", title="الوكلاء", icon="🤖")),
