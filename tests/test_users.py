@@ -160,8 +160,14 @@ def test_users_migration_is_reversible(tmp_path):
         assert conn.execute(
             "SELECT 1 FROM schema_migrations WHERE version = '0003'"
         ).fetchone()
-        rollback_migration(conn, "0004")  # rollbacks must go newest-first
-        rollback_migration(conn, "0003")
+        newer = sorted(
+            (r[0] for r in conn.execute("SELECT version FROM schema_migrations")
+             if r[0].isdigit() and r[0] >= "0003"),
+            reverse=True,
+        )
+        assert newer[-1] == "0003"
+        for version in newer:  # rollbacks must go newest-first, down to 0003
+            rollback_migration(conn, version)
     with db.connect() as conn:
         with pytest.raises(sqlite3.OperationalError):
             conn.execute("SELECT * FROM users")

@@ -60,6 +60,7 @@ _NAVIGATION = {
     ],
     "المالية والسجلات": [
         ("finance", st.Page("pages/finance.py", title="الحسابات", icon="💰")),
+        ("reconciliation", st.Page("pages/reconciliation.py", title="التسوية البنكية", icon="🏦")),
         ("logs", st.Page("pages/logs.py", title="سجل الأنشطة", icon="📜")),
         ("audit", st.Page("pages/audit.py", title="سجل التعديلات", icon="🧾")),
     ],

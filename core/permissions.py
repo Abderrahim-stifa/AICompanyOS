@@ -60,6 +60,7 @@ PAGE_PERMISSIONS = {
     "deliverables": "agents.read",
     "agent_runs": "agents.read",
     "finance": "finance.read",
+    "reconciliation": "finance.read",
     "logs": "logs.read",
     "audit": "audit.read",
     "settings": "settings.manage",
