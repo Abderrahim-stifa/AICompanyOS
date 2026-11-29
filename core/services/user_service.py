@@ -46,8 +46,6 @@ class UserService:
 
     def bootstrap_admin(self, username=None, password=None, display_name="مدير النظام"):
         """Create the first administrator only; credentials must be explicitly configured."""
-        if self.repository.list_users():
-            return None
         username = username or os.environ.get("AICOS_BOOTSTRAP_ADMIN_USERNAME", "")
         password = password or os.environ.get("AICOS_BOOTSTRAP_ADMIN_PASSWORD", "")
         if not username or not password:
@@ -56,9 +54,9 @@ class UserService:
         if not _USERNAME.fullmatch(username):
             raise ValueError("username must be 3-50 letters, digits, dots, underscores, or hyphens")
         self._validate_password(password)
-        return self.repository.create_user(
+        return self.repository.create_first_admin(
             username, display_name.strip()[:100] or username,
-            _PASSWORDS.hash(password), "administrator", "bootstrap",
+            _PASSWORDS.hash(password), "bootstrap",
         )
 
     def create_user(self, username, password, role, *, display_name=None, actor_id):
