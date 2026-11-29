@@ -89,10 +89,12 @@ h1 { font-weight: 800; letter-spacing: -.4px; }
     margin-top: -2px;
 }
 .brand-accent {
-    height: 3px;
-    border-radius: 4px;
-    background: linear-gradient(90deg, #b38a45, #4a9b91, #176b62);
+    height: 9px;
+    border-radius: 5px;
     margin: 10px 0 22px;
+    background-color: #123f3a;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='9' viewBox='0 0 72 9'%3E%3Cpath d='M0 4.5 4.5 0 9 4.5 4.5 9Z M18 4.5 22.5 0 27 4.5 22.5 9Z M36 4.5 40.5 0 45 4.5 40.5 9Z M54 4.5 58.5 0 63 4.5 58.5 9Z' fill='%23b38a45'/%3E%3Cpath d='M9 4.5H18 M27 4.5H36 M45 4.5H54' stroke='%234a9b91' stroke-width='1.5'/%3E%3C/svg%3E");
+    background-repeat: repeat-x;
 }
 .sidebar-brand {
     display: flex;
@@ -232,8 +234,33 @@ def page_dashboard(company: Company) -> None:
         {"الوكيل": item["name_ar"], "عدد المهام": item["task_count"]}
         for item in role_overview
     ])
-    agent_fig = px.bar(agent_counts, x="الوكيل", y="عدد المهام", title="المهام حسب الوكيل")
-    st.plotly_chart(agent_fig, width="stretch")
+    if not agent_counts.empty and int(agent_counts["عدد المهام"].sum()) > 0:
+        agent_fig = px.bar(
+            agent_counts,
+            x="الوكيل",
+            y="عدد المهام",
+            title="المهام حسب الوكيل",
+            text="عدد المهام",
+        )
+        agent_fig.update_traces(
+            marker_color="#176b62",
+            textposition="outside",
+            cliponaxis=False,
+        )
+        agent_fig.update_layout(
+            font={"family": "Cairo, sans-serif", "size": 14, "color": "#17211e"},
+            title_font={"size": 20, "color": "#123f3a"},
+            paper_bgcolor="rgba(0,0,0,0)",
+            plot_bgcolor="rgba(255,253,248,0.92)",
+            xaxis={"title": "الوكيل", "tickfont": {"color": "#17211e", "size": 13}},
+            yaxis={"title": "عدد المهام", "tickfont": {"color": "#17211e", "size": 13},
+                   "rangemode": "tozero", "dtick": 1, "gridcolor": "#d8cfbd"},
+            margin={"l": 30, "r": 20, "t": 65, "b": 70},
+            showlegend=False,
+        )
+        st.plotly_chart(agent_fig, width="stretch")
+    else:
+        st.info("لا توجد مهام مسندة إلى الوكلاء بعد؛ سيظهر الرسم هنا عند تسجيل أول مهمة.")
 
     left, right = st.columns(2)
     with left:

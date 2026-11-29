@@ -46,12 +46,11 @@ def apply_custom_theme() -> None:
         .stApp h2 { font-size: clamp(1.45rem, 2.4vw, 1.85rem) !important; }
         .stApp h3 { font-size: 1.25rem !important; }
 
-        /* Main canvas: warm plaster/ivory, with a quiet Moroccan star lattice. */
+        /* Main canvas: quiet ivory surface; zellij ornament stays in the brand trim and sidebar. */
         .stApp, [data-testid="stAppViewContainer"] {
             background-color: var(--z-bg) !important;
             color: var(--z-ink) !important;
-            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='192' height='192' viewBox='0 0 192 192'%3E%3Cg fill='none' stroke='%23176b62' stroke-opacity='.035' stroke-width='1.1'%3E%3Cpath d='M80 8 96 48 136 64 96 80 80 120 64 80 24 64 64 48Z'/%3E%3Cpath d='M80 8 120 24 136 64 152 80 136 96 120 136 80 152 40 136 24 96 8 80 24 64 40 24Z'/%3E%3Cpath d='M0 0 40 24 80 8 120 24 160 0 M0 160 40 136 80 152 120 136 160 160'/%3E%3C/g%3E%3Cpath d='M80 38 88 56 106 64 88 72 80 90 72 72 54 64 72 56Z' fill='%23b38a45' fill-opacity='.045'/%3E%3C/svg%3E") !important;
-            background-size: 192px 192px !important;
+            background-image: none !important;
         }
         [data-testid="stMain"], [data-testid="stMainBlockContainer"] {
             background: transparent !important;
@@ -69,8 +68,8 @@ def apply_custom_theme() -> None:
         /* Sidebar: dark green glazed tile field; no dark-on-dark action buttons. */
         [data-testid="stSidebar"] {
             background-color: var(--z-green-deep) !important;
-            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96' viewBox='0 0 96 96'%3E%3Cg fill='none' stroke='%23b38a45' stroke-opacity='.19' stroke-width='1'%3E%3Cpath d='M48 3 58 28 83 38 58 48 48 73 38 48 13 38 38 28Z'/%3E%3Cpath d='M48 3 73 13 93 38 83 58 48 93 13 83 3 58 13 38Z'/%3E%3Cpath d='M0 0 13 13 M96 0 83 13 M0 96 13 83 M96 96 83 83'/%3E%3C/g%3E%3C/svg%3E") !important;
-            background-size: 96px 96px !important;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='112' height='112' viewBox='0 0 112 112'%3E%3Cg fill='none' stroke='%23e8c77e' stroke-opacity='.20' stroke-width='1.1' stroke-linejoin='round'%3E%3Cpath d='M28 0 35 21 56 28 35 35 28 56 21 35 0 28 21 21Z M84 56 91 77 112 84 91 91 84 112 77 91 56 84 77 77Z'/%3E%3Cpath d='M28 0 56 28 84 0 M0 28 28 56 0 84 M56 28 84 56 56 84 28 56 M84 56 112 28 M28 56 56 84 28 112'/%3E%3Cpath d='M28 0H56V28H28Z M56 28H84V56H56Z M0 84H28V112H0Z M84 84H112V112H84Z'/%3E%3C/g%3E%3C/svg%3E") !important;
+            background-size: 112px 112px !important;
             border-left: 3px solid var(--z-brass);
         }
         [data-testid="stSidebar"] [data-testid="stMarkdownContainer"],
@@ -93,6 +92,48 @@ def apply_custom_theme() -> None:
             background: rgba(255,255,255,.13) !important;
             border-right: 3px solid var(--z-brass);
         }
+        /* Keep Streamlit page icons legible in RTL navigation across emoji fonts. */
+        [data-testid="stSidebar"] [data-testid="stSidebarNav"] a {
+            display: flex !important;
+            align-items: center !important;
+            gap: .7rem !important;
+            color: #fffdf7 !important;
+        }
+        [data-testid="stSidebar"] [data-testid="stSidebarNav"] a > span:first-child,
+        [data-testid="stSidebar"] [data-testid="stSidebarNav"] a [aria-hidden="true"] {
+            color: #f0cf83 !important;
+            -webkit-text-fill-color: #f0cf83 !important;
+            font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif !important;
+            font-size: 1.2rem !important;
+            line-height: 1.2 !important;
+            opacity: 1 !important;
+            visibility: visible !important;
+            min-width: 1.45rem !important;
+            text-align: center !important;
+        }
+        /* Form submit buttons use a different Streamlit test id than ordinary buttons. */
+        .stApp [data-testid="stFormSubmitButton"] button,
+        .stApp [data-testid="stFormSubmitButton"] button *,
+        .stApp form button[type="submit"],
+        .stApp form button[type="submit"] * {
+            background-color: var(--z-green) !important;
+            color: #ffffff !important;
+            -webkit-text-fill-color: #ffffff !important;
+            font-weight: 800 !important;
+        }
+        .stApp [data-testid="stForm"] [data-testid="stWidgetLabel"],
+        .stApp [data-testid="stForm"] [data-testid="stWidgetLabel"] *,
+        .stApp [data-testid="stForm"] label,
+        .stApp [data-testid="stForm"] label * {
+            color: var(--z-ink) !important;
+            -webkit-text-fill-color: var(--z-ink) !important;
+            font-weight: 700 !important;
+        }
+        .stApp [data-testid="stForm"] input {
+            min-height: 3rem !important;
+            border: 1.5px solid #68796f !important;
+        }
+
         /* Navigation icons use explicit brass contrast and stable sizing. */
         [data-testid="stSidebar"] [data-testid="stSidebarNav"] svg,
         [data-testid="stSidebar"] [data-testid="stSidebarNav"] [data-testid="stIconMaterial"],
