@@ -130,3 +130,9 @@ def test_user_lifecycle_is_written_to_audit_log(users, temp_db):
     events = temp_db.list_system_logs()
     assert any(row["entity_type"] == "USER" and row["action"] == "CREATE"
                for row in events)
+
+def test_last_active_administrator_cannot_be_demoted(users):
+    service, admin = users
+    with pytest.raises(ValueError, match="last active administrator"):
+        service.update_user(admin["id"], role="employee", actor_id=admin["id"])
+    assert service.repository.get_user(admin["id"])["role"] == "administrator"
