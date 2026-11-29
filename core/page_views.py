@@ -89,10 +89,12 @@ h1 { font-weight: 800; letter-spacing: -.4px; }
     margin-top: -2px;
 }
 .brand-accent {
-    height: 3px;
-    border-radius: 4px;
-    background: linear-gradient(90deg, #b38a45, #4a9b91, #176b62);
+    height: 9px;
+    border-radius: 5px;
     margin: 10px 0 22px;
+    background-color: #123f3a;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='9' viewBox='0 0 72 9'%3E%3Cpath d='M0 4.5 4.5 0 9 4.5 4.5 9Z M18 4.5 22.5 0 27 4.5 22.5 9Z M36 4.5 40.5 0 45 4.5 40.5 9Z M54 4.5 58.5 0 63 4.5 58.5 9Z' fill='%23b38a45'/%3E%3Cpath d='M9 4.5H18 M27 4.5H36 M45 4.5H54' stroke='%234a9b91' stroke-width='1.5'/%3E%3C/svg%3E");
+    background-repeat: repeat-x;
 }
 .sidebar-brand {
     display: flex;
