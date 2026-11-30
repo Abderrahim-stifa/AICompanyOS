@@ -24,6 +24,13 @@ class UserService:
     """Use-cases for user lifecycle and server-side authorization."""
 
     def __init__(self, database):
+        pepper = os.environ.get("AICOS_AUTH_PEPPER", "").encode("utf-8")
+        if len(pepper) < 32:
+            raise RuntimeError(
+                "AICOS_AUTH_PEPPER must be configured with at least 32 random bytes "
+                "before enabling user authentication"
+            )
+        self._pepper = pepper
         self.repository = UserRepository(database)
 
     @staticmethod
@@ -32,10 +39,11 @@ class UserService:
             raise ValueError("password must contain 12 to 256 characters")
         return password
 
-    @staticmethod
-    def _digest(value):
-        pepper = os.environ.get("AICOS_AUTH_PEPPER", "AICompanyOS-local-auth-v1").encode()
-        return hmac.new(pepper, str(value).encode("utf-8"), hashlib.sha256).hexdigest()
+    def _digest(self, value):
+        """HMAC identifiers with a deployment secret; never use a source-code default."""
+        return hmac.new(
+            self._pepper, str(value).encode("utf-8"), hashlib.sha256
+        ).hexdigest()
 
     @staticmethod
     def _verify(password_hash, password):
