@@ -1,6 +1,5 @@
 """Human-readable audit trail with filtering and CSV export."""
 import json
-import re
 from datetime import date
 
 import pandas as pd
