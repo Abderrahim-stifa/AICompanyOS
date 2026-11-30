@@ -18,6 +18,7 @@ from core.auth import check_password, logout
 from core import backup as backup_mod
 from core import ai_agents as role_agents
 from core.agent_center import build_agent_overview
+from core.autopilot import describe_result, run_autopilot
 from core.smart_agent import SmartTaskAnalyzer
 from core.invoice import generate_invoice_html, generate_saved_invoice_html
 from core.init_db import list_role_agents, load_ui_settings, save_ui_settings
@@ -244,13 +245,39 @@ def _dashboard_details(db, role_overview) -> None:
         st.info("لا توجد مهام مسندة إلى الوكلاء بعد؛ سيظهر الرسم هنا عند تسجيل أول مهمة.")
 
 
-def _welcome_steps() -> None:
-    st.info("**مرحباً! ابدأ بثلاث خطوات:**")
-    st.markdown(
-        "1. أضف **عميلاً** من صفحة «العملاء».\n"
-        "2. أضف **مهمة** له من صفحة «المهام» (يمكنك استعمال زر «+ إضافة سريعة»).\n"
-        "3. عند إنجازها، أنشئ **فاتورة** من صفحة «الحسابات» وتابع الدفعات."
-    )
+def _autopilot_box(company: Company) -> None:
+    """The one input most people need: describe the goal, the system does the rest."""
+    role = CurrentUser.get_role()
+    if not all(has_permission(role, p) for p in ("projects.write", "tasks.write", "agents.run")):
+        return
+    st.subheader("ماذا تريد أن تنجز؟")
+    with st.form("autopilot_form", clear_on_submit=True):
+        brief = st.text_area(
+            "اكتب طلبك بكلماتك",
+            height=110, max_chars=2000, label_visibility="collapsed",
+            placeholder="مثال: أريد برنامجاً لتسيير مقهى (الطلبات والمخزون والمبيعات)",
+        )
+        go = st.form_submit_button("نفّذ لي", type="primary")
+    if go:
+        try:
+            with st.spinner("جارٍ تحليل طلبك وتجهيز الخطة..."):
+                result = run_autopilot(company, brief, actor=CurrentUser.get_username())
+            st.session_state["autopilot_result"] = result
+            invalidate_task_caches()
+            get_dashboard_data.clear()
+        except (ValueError, ValidationError, PermissionDenied, LookupError) as exc:
+            st.warning(str(exc))
+    result = st.session_state.get("autopilot_result")
+    if result:
+        for line in describe_result(result):
+            st.write(line)
+        if result["questions"]:
+            with st.expander("أسئلة تساعدني على تحسين النتيجة"):
+                for question in result["questions"]:
+                    st.markdown(f"- {question}")
+        for warning in result["warnings"]:
+            st.caption(warning)
+        st.caption("تجد المشروع والمهام في صفحتي «المشاريع» و«المهام»، والمسودات في «الخيارات المتقدمة».")
 
 
 def page_dashboard(company: Company) -> None:
@@ -262,8 +289,7 @@ def page_dashboard(company: Company) -> None:
     tasks = dashboard_data["tasks"]
     summary = dashboard_data["summary"]
 
-    if not clients and not tasks:
-        _welcome_steps()
+    _autopilot_box(company)
 
     columns = st.columns(3)
     columns[0].metric("العملاء", len(clients))
