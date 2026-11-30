@@ -19,7 +19,7 @@ def show_users_page(company) -> None:
     store = UserStore(company.db)
     actor = CurrentUser.get_username()
 
-    st.header("👤 المستخدمون والصلاحيات")
+    st.header("المستخدمون والصلاحيات")
 
     users = store.list_users()
     if not store.has_active_admin():

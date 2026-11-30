@@ -21,7 +21,7 @@ def show_reconciliation_page(company) -> None:
     actor = CurrentUser.get_username()
     can_write = has_permission(get_role(), "finance.write") or get_role() is None
 
-    st.header("🏦 التسوية البنكية")
+    st.header("التسوية البنكية")
     st.caption("طابق كشف الحساب البنكي مع الدفعات والإرجاعات والقيود. المطابقة تتطلب تساوي المبلغ "
                "والعملة والاتجاه تماماً؛ الفروقات مثل الرسوم تُقيَّد كعملية مستقلة.")
 

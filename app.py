@@ -10,6 +10,7 @@ from core.permissions import (
     ROLE_LABELS_AR, can_view_page, has_permission, set_role, set_role_resolver,
 )
 from core.page_views import get_company, get_dashboard_data, invalidate_task_caches
+from core.navigation import ADVANCED_PAGES, visible_pages
 from core.ui_helpers import notify_and_refresh
 from core.validator import ValidationError
 from core.ui_theme import apply_custom_theme
@@ -40,41 +41,31 @@ set_role(ROLE)
 company = get_company()
 backup_mod.auto_backup_if_needed(company.settings.db_path, company.settings.backup_dir)
 
-# Group related destinations so the sidebar stays short and predictable.
-# Each entry is (permission page key, page); pages the role cannot view are hidden.
-_NAVIGATION = {
-    "الرئيسية": [
-        ("dashboard", st.Page("pages/dashboard.py", title="لوحة التحكم", icon="📊", default=True)),
-    ],
-    "إدارة الشركة": [
-        ("clients", st.Page("pages/clients.py", title="العملاء", icon="👥")),
-        ("projects", st.Page("pages/projects.py", title="المشاريع", icon="📂")),
-        ("tasks", st.Page("pages/tasks.py", title="المهام", icon="✅")),
-        ("intake", st.Page("pages/intake.py", title="الطلبات الواردة", icon="📥")),
-    ],
-    "الذكاء الاصطناعي": [
-        ("agents", st.Page("pages/agents.py", title="الوكلاء", icon="🤖")),
-        ("role_agents", st.Page("pages/role_agents.py", title="الوكلاء السبعة", icon="🧠")),
-        ("request_planner", st.Page("pages/request_planner.py", title="الطلبات متعددة التخصصات", icon="🧩")),
-        ("deliverables", st.Page("pages/deliverables.py", title="مساحات العمل والمخرجات", icon="📦")),
-        ("agent_runs", st.Page("pages/agent_runs.py", title="موافقات تشغيل الوكلاء", icon="🧾")),
-    ],
-    "المالية والسجلات": [
-        ("finance", st.Page("pages/finance.py", title="الحسابات", icon="💰")),
-        ("reconciliation", st.Page("pages/reconciliation.py", title="التسوية البنكية", icon="🏦")),
-        ("logs", st.Page("pages/logs.py", title="سجل الأنشطة", icon="📜")),
-        ("audit", st.Page("pages/audit.py", title="سجل التعديلات", icon="🧾")),
-    ],
-    "النظام": [
-        ("users", st.Page("pages/users.py", title="المستخدمون", icon="👤")),
-        ("settings", st.Page("pages/settings.py", title="الإعدادات", icon="⚙️")),
-    ],
+# Simple view by default: only the pages needed day to day. The rest sit behind
+# the "الخيارات المتقدمة" switch in the sidebar (see core/navigation.py).
+_PAGES = {
+    "dashboard": st.Page("pages/dashboard.py", title="الرئيسية", default=True),
+    "clients": st.Page("pages/clients.py", title="العملاء"),
+    "projects": st.Page("pages/projects.py", title="المشاريع"),
+    "tasks": st.Page("pages/tasks.py", title="المهام"),
+    "finance": st.Page("pages/finance.py", title="الحسابات"),
+    "intake": st.Page("pages/intake.py", title="الطلبات الواردة"),
+    "reconciliation": st.Page("pages/reconciliation.py", title="التسوية البنكية"),
+    "agents": st.Page("pages/agents.py", title="الوكلاء"),
+    "role_agents": st.Page("pages/role_agents.py", title="الوكلاء السبعة"),
+    "request_planner": st.Page("pages/request_planner.py", title="الطلبات متعددة التخصصات"),
+    "deliverables": st.Page("pages/deliverables.py", title="مساحات العمل والمخرجات"),
+    "agent_runs": st.Page("pages/agent_runs.py", title="موافقات تشغيل الوكلاء"),
+    "logs": st.Page("pages/logs.py", title="سجل الأنشطة"),
+    "audit": st.Page("pages/audit.py", title="سجل التعديلات"),
+    "users": st.Page("pages/users.py", title="المستخدمون"),
+    "settings": st.Page("pages/settings.py", title="الإعدادات"),
 }
+ADVANCED = bool(st.session_state.get("aicos_advanced", False))
 navigation = st.navigation(
     {
-        group: [page for key, page in entries if can_view_page(ROLE, key)]
-        for group, entries in _NAVIGATION.items()
-        if any(can_view_page(ROLE, key) for key, _ in entries)
+        group: [_PAGES[key] for key in keys]
+        for group, keys in visible_pages(ROLE, ADVANCED).items()
     },
     position="sidebar",
     expanded=True,
@@ -141,19 +132,17 @@ def quick_action_dialog() -> None:
 
 
 with st.sidebar:
-    st.image("assets/aicompanyos-logo.svg", width=64)
     st.markdown("**AICompanyOS**")
-    st.caption("منصة ذكية لإدارة وتشغيل الأعمال")
-    st.divider()
-    st.caption(f"المستخدم: {CurrentUser.get_username()} · {ROLE_LABELS_AR.get(ROLE, ROLE)}")
+    st.caption(f"{CurrentUser.get_username()} · {ROLE_LABELS_AR.get(ROLE, ROLE)}")
     if (has_permission(ROLE, "tasks.write") or has_permission(ROLE, "clients.write")) \
-            and st.button("إجراء سريع", use_container_width=True, type="primary"):
+            and st.button("+ إضافة سريعة", use_container_width=True, type="primary"):
         quick_action_dialog()
+    if any(can_view_page(ROLE, key) for key in ADVANCED_PAGES):
+        st.toggle("الخيارات المتقدمة", key="aicos_advanced",
+                  help="إظهار الوكلاء والسجلات والتسوية البنكية والطلبات الواردة")
     if st.button("تسجيل الخروج", use_container_width=True, type="secondary"):
         logout()
         st.rerun()
-    st.divider()
-    st.caption("© 2026 Abderrahim Stifa · جميع الحقوق محفوظة")
 
 navigation.run()
 

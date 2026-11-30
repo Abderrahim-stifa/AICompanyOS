@@ -54,23 +54,16 @@ def test_application_navigation_is_grouped_without_dropping_pages():
     from pathlib import Path
 
     app_source = (Path(__file__).resolve().parents[1] / "app.py").read_text(encoding="utf-8")
-    expected_groups = (
-        "الرئيسية",
-        "إدارة الشركة",
-        "الذكاء الاصطناعي",
-        "المالية والسجلات",
-        "النظام",
-    )
     expected_pages = (
-        "dashboard.py", "clients.py", "projects.py", "tasks.py",
-        "agents.py", "role_agents.py", "request_planner.py",
-        "deliverables.py", "agent_runs.py", "finance.py",
-        "logs.py", "audit.py", "settings.py",
+        "dashboard.py", "clients.py", "projects.py", "tasks.py", "finance.py",
+        "intake.py", "reconciliation.py", "agents.py", "role_agents.py",
+        "request_planner.py", "deliverables.py", "agent_runs.py", "logs.py",
+        "audit.py", "users.py", "settings.py",
     )
-    for group in expected_groups:
-        assert f'"{group}"' in app_source
-    for page in expected_pages:
+    for page in expected_pages:  # every page stays reachable, once
         assert app_source.count(f'"pages/{page}"') == 1
+    # grouping and simple/advanced visibility live in core/navigation.py
+    assert "visible_pages(ROLE, ADVANCED)" in app_source
 
 
 def test_logo_uses_the_shared_emerald_and_brass_palette():
@@ -119,13 +112,9 @@ def test_dashboard_text_uses_stronger_contrast_and_sidebar_icons_are_explicitly_
     assert "visibility: visible !important" in css
 
 
-def test_navigation_preserves_original_familiar_emoji_icons():
+def test_navigation_entries_carry_no_decorative_icons():
     app_source = (Path(__file__).resolve().parents[1] / "app.py").read_text(encoding="utf-8")
-    expected_icons = (
-        "📊", "👥", "📂", "✅", "🤖", "🧠", "🧩", "📦", "🧾", "💰", "📜", "⚙️",
-    )
-    for icon in expected_icons:
-        assert icon in app_source
+    assert "icon=" not in app_source.split("_PAGES = {", 1)[1].split("ADVANCED =", 1)[0]
 
 
 def test_accessibility_typography_and_high_contrast_palette_are_explicit():
