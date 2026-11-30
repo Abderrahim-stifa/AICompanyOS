@@ -250,6 +250,24 @@ def test_api_fails_closed_when_user_store_is_unavailable():
     assert cli._api_accounts_active(company) is True
 
 
+def test_http_api_denies_data_routes_after_admin_bootstrap(temp_db):
+    import cli
+    from email.message import Message
+    from types import SimpleNamespace
+
+    UserStore(temp_db).create_user("root-admin", PASSWORD, "admin")
+    company = SimpleNamespace(db=temp_db, settings=SimpleNamespace(api_key=""))
+    handler_type = cli.make_handler(company)
+    handler = handler_type.__new__(handler_type)
+    handler.headers = Message()
+    handler.headers["Host"] = "localhost"
+    response = {}
+    handler._send = lambda code, payload: response.update(code=code, payload=payload)
+    handler.path = "/tasks"
+    handler._route("GET")
+    assert response["code"] == 403
+
+
 # ---- backups --------------------------------------------------------------------------
 def test_backups_are_private(tmp_path):
     db = tmp_path / "a.db"
