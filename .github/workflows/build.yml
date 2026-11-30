@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
@@ -142,19 +142,6 @@ jobs:
 
       - name: Verify Installed Dependencies
         run: python -m pip check
-
-      - name: Publish Refreshed Screenshots to Repository
-        if: matrix.python-version == '3.12' && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add docs/screenshots/*.png
-          if git diff --cached --quiet; then
-            echo "Screenshots are already up to date."
-          else
-            git commit -m "docs: refresh application screenshots [skip ci]"
-            git push
-          fi
 
       - name: Success
         run: |
