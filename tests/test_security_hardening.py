@@ -236,6 +236,20 @@ def test_handler_has_a_socket_timeout(temp_db):
     assert handler.timeout and handler.timeout <= 30
 
 
+def test_api_is_disabled_after_multi_user_admin_bootstrap(temp_db):
+    import cli
+    store = UserStore(temp_db)
+    assert cli._api_accounts_active(type("CompanyStub", (), {"db": temp_db})()) is False
+    store.create_user("root-admin", PASSWORD, "admin")
+    assert cli._api_accounts_active(type("CompanyStub", (), {"db": temp_db})()) is True
+
+
+def test_api_fails_closed_when_user_store_is_unavailable():
+    import cli
+    company = type("CompanyStub", (), {"db": object()})()
+    assert cli._api_accounts_active(company) is True
+
+
 # ---- backups --------------------------------------------------------------------------
 def test_backups_are_private(tmp_path):
     db = tmp_path / "a.db"
