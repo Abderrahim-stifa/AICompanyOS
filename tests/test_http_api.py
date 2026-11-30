@@ -2,11 +2,13 @@
 import io
 import json
 import unittest
+
+import pytest
 from email.message import Message
 from types import SimpleNamespace
 from unittest.mock import Mock
 
-from cli import make_handler
+from cli import make_handler, serve
 from core.validator import ValidationError
 
 
@@ -131,3 +133,13 @@ def test_api_business_records_have_no_write_routes():
         "POST", "/invoices", content_type="application/json", body={}
     )
     assert response["code"] == 404
+
+
+def test_api_server_refuses_public_bind_even_with_api_key(monkeypatch, capsys):
+    company = SimpleNamespace(
+        settings=SimpleNamespace(host="0.0.0.0", port=8000, api_key="configured-secret")
+    )
+    with pytest.raises(SystemExit) as exc:
+        serve(company)
+    assert exc.value.code == 2
+    assert "does not provide TLS" in capsys.readouterr().err
