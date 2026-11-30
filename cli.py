@@ -43,7 +43,9 @@ LOCAL_HOSTS = ("127.0.0.1", "localhost")
 def _api_accounts_active(company: Company) -> bool:
     """Fail closed when per-user accounts are active but API principals are unsupported."""
     try:
-        return UserStore(company.db).has_active_admin()
+        # Any account switches the deployment into multi-user mode; do not
+        # leave a shared API principal active merely because no admin exists yet.
+        return UserStore(company.db).count_users() > 0
     except Exception:
         # An identity-store error must not turn the API into a trusted bypass.
         return True
