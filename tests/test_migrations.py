@@ -101,7 +101,10 @@ def test_database_init_preserves_existing_rows_and_applies_versioned_indexes(tmp
         versions = conn.execute("SELECT version FROM schema_migrations").fetchall()
         indexes = {row["name"] for row in conn.execute("PRAGMA index_list(clients)")}
     assert tuple(saved) == ("Legacy client", "legacy@example.test")
-    assert [row["version"] for row in versions] == ["0001_add_query_indexes.sql", "0002"]
+    assert [row["version"] for row in versions] == ["0001_add_query_indexes.sql", "0002", "0003"]
+    with database.connect() as conn:
+        tables = {row["name"] for row in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+    assert {"users", "roles", "permissions", "role_permissions", "user_sessions", "login_throttles"}.issubset(tables)
     assert "idx_clients_name" in indexes
 
 
@@ -112,3 +115,21 @@ def test_migrations_require_existing_application_schema(tmp_path):
             apply_migrations(conn, Path(__file__).resolve().parents[1] / "migrations")
     finally:
         conn.close()
+
+
+def test_v060_identity_migration_rolls_back_without_touching_business_data(tmp_path):
+    database = Database(str(tmp_path / "rollback.sqlite3"))
+    database.init()
+    client = database.add_client({"name": "Keep this client", "email": "", "phone": ""})
+    with database.connect() as conn:
+        rollback_migration(conn, "0003")
+    with database.connect() as conn:
+        tables = {row["name"] for row in conn.execute(
+            "SELECT name FROM sqlite_master WHERE type = 'table'"
+        )}
+        saved = conn.execute(
+            "SELECT name FROM clients WHERE id = ?", (client["id"],)
+        ).fetchone()
+    assert "users" not in tables
+    assert "roles" not in tables
+    assert tuple(saved) == ("Keep this client",)

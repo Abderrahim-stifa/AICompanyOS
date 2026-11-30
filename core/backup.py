@@ -145,6 +145,22 @@ def restore_backup(backup_file: str, db_path: str) -> Path | None:
         try:
             if check.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
                 raise ValueError("restored database failed integrity check")
+            # A snapshot may contain sessions revoked after the backup was taken.
+            # Revoke them before the atomic replace so restore cannot resurrect a
+            # previously invalidated browser session.
+            tables = {
+                row[0] for row in check.execute(
+                    "SELECT name FROM sqlite_master WHERE type = 'table'"
+                )
+            }
+            if "user_sessions" in tables:
+                check.execute(
+                    "UPDATE user_sessions SET revoked_at = ? WHERE revoked_at IS NULL",
+                    (datetime.now().astimezone().isoformat(timespec="seconds"),),
+                )
+            if "login_throttles" in tables:
+                check.execute("DELETE FROM login_throttles")
+            check.commit()
         finally:
             check.close()
         os.replace(temporary, target)

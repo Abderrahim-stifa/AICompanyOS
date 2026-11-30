@@ -140,5 +140,70 @@ class BackupTests(unittest.TestCase):
             auto_backup_if_needed(str(self.db), str(self.root / "automatic"), 0)
 
 
+    def test_restore_revokes_sessions_captured_in_backup(self):
+        from core.database import Database
+        from core.services.user_service import UserService
+
+        pepper_patch = patch.dict(
+            "os.environ",
+            {"AICOS_AUTH_PEPPER": "test-only-pepper-value-with-at-least-32-bytes"},
+        )
+        pepper_patch.start()
+        self.addCleanup(pepper_patch.stop)
+
+        database = Database(str(self.db))
+        database.init()
+        users = UserService(database)
+        users.bootstrap_admin("owner", "a-secure-admin-password")
+        session = users.authenticate("owner", "a-secure-admin-password")
+        backup = create_backup(str(self.db), str(self.root / "backups"))
+
+        # The session is revoked after the snapshot. Restoring that snapshot
+        # must not bring the old session back to life.
+        users.revoke_session(session["token"], actor="owner")
+        restore_backup(str(backup), str(self.db))
+
+        restored_users = UserService(Database(str(self.db)))
+        self.assertIsNone(restored_users.resolve_session(session["token"]))
+
+    def test_restore_preserves_invoice_payment_and_audit_history(self):
+        from core.database import Database
+
+        database = Database(str(self.db))
+        database.init()
+        task = database.add_task({
+            "title": "Backup-tested delivery", "description": "Milestone",
+            "source": "test", "category": "delivery", "price": 250,
+            "currency": "MAD", "priority": "normal",
+        }, user_name="operator")
+        invoice = database.create_invoice(task["id"], user_name="operator")
+        database.issue_invoice(invoice["id"], user_name="operator")
+        database.record_payment(
+            invoice["id"], 100, "MAD", "2026-11-29",
+            reference="BACKUP-PAY-001", user_name="cashier",
+        )
+        backup = create_backup(str(self.db), str(self.root / "backups"))
+        database.add_task({
+            "title": "Must disappear after restore", "description": "",
+            "source": "test", "category": "test", "price": 0,
+            "currency": "MAD", "priority": "normal",
+        })
+        restore_backup(str(backup), str(self.db))
+
+        restored = Database(str(self.db))
+        self.assertEqual(len(restored.list_invoices()), 1)
+        self.assertEqual(len(restored.list_payments(invoice["id"])), 1)
+        self.assertEqual(restored.list_invoices()[0]["paid_amount"], 100)
+        self.assertTrue(any(
+            row["user_name"] == "cashier" for row in restored.list_system_logs()
+        ))
+        self.assertEqual(
+            [row["title"] for row in restored.list_tasks()],
+            ["Backup-tested delivery"],
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
+
+
