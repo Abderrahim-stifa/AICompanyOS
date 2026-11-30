@@ -40,6 +40,16 @@ def test_permission_matrix():
     assert not has_permission("nonsense", "dashboard.read")
 
 
+def test_dashboard_financial_summary_requires_finance_permission():
+    from core.page_views import can_view_dashboard_finances
+
+    assert can_view_dashboard_finances("admin")
+    assert can_view_dashboard_finances("accountant")
+    assert can_view_dashboard_finances("manager")
+    assert not can_view_dashboard_finances("viewer")
+    assert not can_view_dashboard_finances(None)
+
+
 def test_page_visibility():
     assert can_view_page("admin", "settings")
     assert can_view_page("admin", "users")
