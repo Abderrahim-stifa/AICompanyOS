@@ -47,6 +47,24 @@ def test_page_visibility():
     assert not can_view_page("admin", "unknown-page")
 
 
+def test_direct_page_routes_require_read_permissions():
+    from core.page_views import _PAGE_READ_PERMISSIONS
+
+    assert _PAGE_READ_PERMISSIONS["page_finance"] == "finance.read"
+    assert _PAGE_READ_PERMISSIONS["show_audit_page"] == "audit.read"
+    assert _PAGE_READ_PERMISSIONS["show_users_page"] == "users.manage"
+    with use_role("viewer"):
+        permissions.check(_PAGE_READ_PERMISSIONS["page_dashboard"])
+        with pytest.raises(PermissionDenied):
+            permissions.check(_PAGE_READ_PERMISSIONS["page_finance"])
+        with pytest.raises(PermissionDenied):
+            permissions.check(_PAGE_READ_PERMISSIONS["show_users_page"])
+    with use_role("accountant"):
+        permissions.check(_PAGE_READ_PERMISSIONS["page_finance"])
+        with pytest.raises(PermissionDenied):
+            permissions.check(_PAGE_READ_PERMISSIONS["page_tasks"])
+
+
 def test_set_role_rejects_unknown_role():
     with pytest.raises(ValueError):
         permissions.set_role("root")
