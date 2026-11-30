@@ -36,6 +36,12 @@ def setup_logging(log_dir: str, level: str = "INFO") -> None:
             log_path.chmod(0o700)
     except OSError:  # e.g. Windows or a mount without POSIX permissions
         pass
+    existing_log = log_path / "aicompanyos.log"
+    if existing_log.exists():
+        try:
+            existing_log.chmod(0o600)
+        except OSError:
+            pass
     root = logging.getLogger("aicos")
     root.setLevel(getattr(logging, level.upper(), logging.INFO))
     root.propagate = False
