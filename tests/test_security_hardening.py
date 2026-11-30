@@ -240,7 +240,7 @@ def test_api_is_disabled_after_multi_user_admin_bootstrap(temp_db):
     import cli
     store = UserStore(temp_db)
     assert cli._api_accounts_active(type("CompanyStub", (), {"db": temp_db})()) is False
-    store.create_user("root-admin", PASSWORD, "admin")
+    store.create_user("basic-viewer", PASSWORD, "viewer")
     assert cli._api_accounts_active(type("CompanyStub", (), {"db": temp_db})()) is True
 
 
@@ -255,7 +255,7 @@ def test_http_api_denies_data_routes_after_admin_bootstrap(temp_db):
     from email.message import Message
     from types import SimpleNamespace
 
-    UserStore(temp_db).create_user("root-admin", PASSWORD, "admin")
+    UserStore(temp_db).create_user("basic-viewer", PASSWORD, "viewer")
     company = SimpleNamespace(db=temp_db, settings=SimpleNamespace(api_key=""))
     handler_type = cli.make_handler(company)
     handler = handler_type.__new__(handler_type)
