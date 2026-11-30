@@ -4,14 +4,18 @@ from __future__ import annotations
 import streamlit as st
 
 from core.auth_context import CurrentUser
-from core.permissions import check as check_permission
+from core.permissions import PermissionDenied, check as check_permission
 from core.database import Database
 from core.deliverables import DOMAINS, DeliverableStore
 from core.deliverable_drafts import generate_domain_draft
 from core.llm_provider import ProviderError
 from core.page_views import get_company
 
-check_permission("agents.read")
+try:
+    check_permission("agents.read")
+except PermissionDenied as exc:
+    st.error(str(exc))
+    st.stop()
 
 st.title("مساحات العمل والمخرجات")
 st.caption(
