@@ -40,6 +40,15 @@ LOCAL_HOSTS = ("127.0.0.1", "localhost")
 
 # ----------------------------------------------------------------------------- HTTP
 
+def _api_accounts_active(company: Company) -> bool:
+    """Fail closed when per-user accounts are active but API principals are unsupported."""
+    try:
+        return UserStore(company.db).has_active_admin()
+    except Exception:
+        # An identity-store error must not turn the API into a trusted bypass.
+        return True
+
+
 def make_handler(company: Company):
     log = get_logger("http")
     api_key = company.settings.api_key
@@ -110,6 +119,12 @@ def make_handler(company: Company):
                     return self._send(200, {"status": "ok"})
                 if not self._authorized():
                     return self._send(401, {"error": "invalid or missing X-API-Key"})
+                if _api_accounts_active(company):
+                    return self._send(
+                        403,
+                        {"error": "API access is disabled while user accounts are active; "
+                                  "per-user API authentication is not yet supported"},
+                    )
 
                 if path == "/tasks" and method == "GET":
                     status = (query.get("status") or [None])[0]
