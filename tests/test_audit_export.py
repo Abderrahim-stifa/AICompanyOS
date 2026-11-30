@@ -93,9 +93,9 @@ def test_filtered_audit_csv_exports_only_matching_rows_and_keeps_arabic():
 def test_audit_export_redacts_personal_financial_and_credential_fields():
     frame = pd.DataFrame([{
         "id": 9,
-        "details": "Contact owner at private@example.test or +1 415 555 0134",
-        "old_values": '{"email":"private@example.test","phone":"+1 415 555 0134","name":"Acme","api_key":"secret-value"}',
-        "new_values": '{"iban":"MA640000000000000000000000","contact_name":"Sara"}',
+        "details": "Contact owner at private@example.test or +1 415 555 0134; IBAN MA640000000000000000000000",
+        "old_values": '{"client_email":"private@example.test","billing_phone":"+1 415 555 0134","name":"Acme","api_key":"secret-value"}',
+        "new_values": '{"bank_iban":"MA640000000000000000000000","contact_name":"Sara","customer_address":"12 Main Street"}',
     }])
 
     headers, rows = _read_csv(audit_logs_to_csv(frame))
@@ -107,4 +107,7 @@ def test_audit_export_redacts_personal_financial_and_credential_fields():
     assert "secret-value" not in str(exported)
     assert "[REDACTED]" in exported["old_values"]
     assert "Acme" in exported["old_values"]
+    assert "private@example.test" not in exported["new_values"]
+    assert "12 Main Street" not in exported["new_values"]
+    assert "[REDACTED_IBAN]" in exported["details"]
     assert "[REDACTED_EMAIL]" in exported["details"]
