@@ -46,6 +46,10 @@ class BackupTests(unittest.TestCase):
         safety_files = list(self.db.parent.glob("company.before-restore-*.db"))
         self.assertEqual(restored, "original")
         self.assertEqual(len(safety_files), 1)
+        import os
+        if os.name == "posix":
+            import stat
+            self.assertEqual(stat.S_IMODE(safety_files[0].stat().st_mode), 0o600)
         with sqlite3.connect(safety_files[0]) as conn:
             preserved = conn.execute("SELECT value FROM records").fetchone()[0]
         self.assertEqual(preserved, "changed")
