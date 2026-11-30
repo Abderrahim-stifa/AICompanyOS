@@ -1,5 +1,10 @@
 name: AICompanyOS Screenshot Refresh
 
+# Serialize trusted screenshot publishers to avoid concurrent non-fast-forward pushes.
+concurrency:
+  group: aicos-main-screenshot-refresh
+  cancel-in-progress: false
+
 on:
   push:
     branches:
