@@ -220,6 +220,8 @@ class Database:
                 )
                 os.close(fd)
             except FileExistsError:
+                if not database_path.is_file():
+                    raise IsADirectoryError(f"database path is not a file: {path}")
                 _restrict_database_file(database_path)
 
     @contextmanager
