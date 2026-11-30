@@ -94,6 +94,19 @@ class OfflineProvider:
         }
 
 
+def _http_error_message(code: int) -> str:
+    """Actionable, credential-free explanation of a provider HTTP status."""
+    if code in (401, 403):
+        return "مفتاح API مرفوض أو غير مفعّل لهذه الخدمة (تحقق من المفتاح ومن المزود)."
+    if code in (400, 404):
+        return "الطلب مرفوض: غالباً اسم النموذج غير مدعوم عند المزود؛ غيّره بـ AICOS_LLM_MODEL."
+    if code == 429:
+        return "تجاوزت الحصة المجانية أو معدل الطلبات؛ حاول لاحقاً."
+    if code >= 500:
+        return "خدمة المزود غير متاحة مؤقتاً؛ حاول لاحقاً."
+    return f"رفض المزود الطلب (رمز {code})."
+
+
 def _extract_json(content: str) -> Any:
     """Parse the model's JSON, tolerating code fences or chatter around it
     (some free models ignore json mode)."""
@@ -161,6 +174,8 @@ class OpenAIProvider:
             result = _extract_json(content)
         except ProviderError:
             raise
+        except urllib.error.HTTPError as exc:
+            raise ProviderError(_http_error_message(exc.code)) from None
         except (urllib.error.URLError, TimeoutError):
             raise ProviderError("تعذر الاتصال بمزود LLM أو انتهت مهلة الاتصال.") from None
         except (urllib.error.HTTPError, KeyError, IndexError, TypeError,
