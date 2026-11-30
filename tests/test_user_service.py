@@ -5,13 +5,15 @@ from core.services.user_service import UserService
 
 
 @pytest.fixture
-def users(temp_db):
+def users(temp_db, monkeypatch):
+    monkeypatch.setenv("AICOS_AUTH_PEPPER", "test-only-pepper-value-with-at-least-32-bytes")
     service = UserService(temp_db)
     admin = service.bootstrap_admin("owner", "a-secure-admin-password")
     return service, admin
 
 
-def test_bootstrap_creates_only_first_administrator(temp_db):
+def test_bootstrap_creates_only_first_administrator(temp_db, monkeypatch):
+    monkeypatch.setenv("AICOS_AUTH_PEPPER", "test-only-pepper-value-with-at-least-32-bytes")
     service = UserService(temp_db)
     first = service.bootstrap_admin("owner", "a-secure-admin-password")
     second = service.bootstrap_admin("another", "another-secure-password")
@@ -136,3 +138,15 @@ def test_last_active_administrator_cannot_be_demoted(users):
     with pytest.raises(ValueError, match="last active administrator"):
         service.update_user(admin["id"], role="employee", actor_id=admin["id"])
     assert service.repository.get_user(admin["id"])["role"] == "administrator"
+
+
+def test_user_service_fails_closed_without_strong_pepper(temp_db, monkeypatch):
+    monkeypatch.delenv("AICOS_AUTH_PEPPER", raising=False)
+    with pytest.raises(RuntimeError, match="AICOS_AUTH_PEPPER"):
+        UserService(temp_db)
+
+
+def test_user_service_rejects_short_pepper(temp_db, monkeypatch):
+    monkeypatch.setenv("AICOS_AUTH_PEPPER", "too-short")
+    with pytest.raises(RuntimeError, match="32 random bytes"):
+        UserService(temp_db)
