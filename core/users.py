@@ -55,13 +55,20 @@ def hash_password(password: str, *, iterations: int | None = None) -> str:
 
 def verify_password(password: str, stored: str) -> bool:
     try:
-        algorithm, iterations, salt_b64, hash_b64 = stored.split("$")
+        algorithm, iterations_raw, salt_b64, hash_b64 = stored.split("$")
         if algorithm != _ALGORITHM:
             return False
-        salt = base64.b64decode(salt_b64)
-        expected = base64.b64decode(hash_b64)
+        iterations = int(iterations_raw)
+        # Stored hashes are database input: cap the work factor to prevent a
+        # tampered DB/backup from forcing unbounded CPU during login.
+        if not 1 <= iterations <= 2_000_000:
+            return False
+        salt = base64.b64decode(salt_b64, validate=True)
+        expected = base64.b64decode(hash_b64, validate=True)
+        if len(salt) != 16 or len(expected) != 32:
+            return False
         digest = hashlib.pbkdf2_hmac(
-            "sha256", password.encode("utf-8"), salt, int(iterations)
+            "sha256", password.encode("utf-8"), salt, iterations
         )
     except (ValueError, TypeError):
         return False
