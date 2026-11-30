@@ -9,10 +9,13 @@ Examples:
     python cli.py summary
     python cli.py backup
     python cli.py serve
+    python cli.py create-user alice --role accountant   # prompts for the password
+    python cli.py users
 """
 from __future__ import annotations
 
 import argparse
+import getpass
 import hmac
 import json
 import re
@@ -23,7 +26,9 @@ from urllib.parse import parse_qs, urlsplit
 from core import agents as agents_mod
 from core import backup as backup_mod
 from core.logs import get_logger
+from core.permissions import ROLES
 from core.service import Company
+from core.users import UserStore
 from core.validator import (
     TASK_STATUSES,
     ValidationError,
@@ -34,6 +39,15 @@ LOCAL_HOSTS = ("127.0.0.1", "localhost")
 
 
 # ----------------------------------------------------------------------------- HTTP
+
+def _api_accounts_active(company: Company) -> bool:
+    """Fail closed when per-user accounts are active but API principals are unsupported."""
+    try:
+        return UserStore(company.db).has_active_admin()
+    except Exception:
+        # An identity-store error must not turn the API into a trusted bypass.
+        return True
+
 
 def make_handler(company: Company):
     log = get_logger("http")
@@ -53,10 +67,15 @@ def make_handler(company: Company):
             self.end_headers()
             self.wfile.write(body)
 
+        timeout = 15  # seconds: drop idle/slow-loris connections instead of holding threads
+
         def _authorized(self) -> bool:
             if not api_key:
                 return True
-            return hmac.compare_digest(self.headers.get("X-API-Key", ""), api_key)
+            supplied = self.headers.get("X-API-Key", "")
+            # compare as bytes: str compare_digest raises TypeError on non-ASCII input
+            return hmac.compare_digest(supplied.encode("utf-8", "replace"),
+                                       api_key.encode("utf-8"))
 
         def _read_json(self) -> dict:
             raw_length = self.headers.get("Content-Length") or "0"
@@ -100,6 +119,12 @@ def make_handler(company: Company):
                     return self._send(200, {"status": "ok"})
                 if not self._authorized():
                     return self._send(401, {"error": "invalid or missing X-API-Key"})
+                if _api_accounts_active(company):
+                    return self._send(
+                        403,
+                        {"error": "API access is disabled while user accounts are active; "
+                                  "per-user API authentication is not yet supported"},
+                    )
 
                 if path == "/tasks" and method == "GET":
                     status = (query.get("status") or [None])[0]
@@ -161,9 +186,16 @@ def make_handler(company: Company):
 
 def serve(company: Company) -> None:
     s = company.settings
-    if s.host not in ("127.0.0.1", "localhost") and not s.api_key:
-        print("Refusing to listen on a public address without an API key. "
-              "Set AICOS_API_KEY or keep host=127.0.0.1.", file=sys.stderr)
+    # This standard-library server speaks plain HTTP, not HTTPS. Never expose it
+    # directly on a public interface, even when an API key is configured.
+    # Put a TLS-terminating reverse proxy in front and keep this listener loopback-only.
+    if s.host not in LOCAL_HOSTS:
+        print(
+            "Refusing to expose the HTTP API publicly: this server does not provide TLS. "
+            "Bind to 127.0.0.1 and use a TLS-terminating reverse proxy; configure "
+            "AICOS_API_KEY for requests forwarded by that proxy.",
+            file=sys.stderr,
+        )
         sys.exit(2)
     server = ThreadingHTTPServer((s.host, s.port), make_handler(company))
     print(f"AICompanyOS API listening on http://{s.host}:{s.port}  (Ctrl+C to stop)")
@@ -216,8 +248,36 @@ def build_parser() -> argparse.ArgumentParser:
     r = sub.add_parser("restore", help="restore a database backup")
     r.add_argument("file")
 
+    sub.add_parser("users", help="list user accounts")
+
+    cu = sub.add_parser("create-user", help="create a user account (password is prompted)")
+    cu.add_argument("username")
+    cu.add_argument("--role", choices=ROLES, required=True)
+
+    sp = sub.add_parser("set-password", help="reset a user's password (prompted)")
+    sp.add_argument("username")
+
+    for name, help_text in (("activate-user", "re-enable a user"),
+                            ("deactivate-user", "disable a user")):
+        ua = sub.add_parser(name, help=help_text)
+        ua.add_argument("username")
+
     sub.add_parser("serve", help="run the JSON HTTP API")
     return p
+
+
+def _prompt_password() -> str:
+    first = getpass.getpass("Password: ")
+    if first != getpass.getpass("Repeat password: "):
+        raise ValueError("passwords do not match")
+    return first
+
+
+def _find_user(store: UserStore, username: str) -> dict:
+    for user in store.list_users():
+        if user["username"].lower() == username.strip().lower():
+            return user
+    raise LookupError(f"user not found: {username}")
 
 
 def show(obj) -> None:
@@ -259,6 +319,22 @@ def main(argv=None) -> int:
         elif args.cmd == "restore":
             backup_mod.restore_backup(args.file, s.db_path)
             print("restored")
+        elif args.cmd in {"users", "create-user", "set-password",
+                          "activate-user", "deactivate-user"}:
+            store = UserStore(company.db)
+            if args.cmd == "users":
+                show(store.list_users())
+            elif args.cmd == "create-user":
+                show(store.create_user(args.username, _prompt_password(), args.role,
+                                       actor="cli"))
+            elif args.cmd == "set-password":
+                store.change_password(_find_user(store, args.username)["id"],
+                                      _prompt_password(), actor="cli")
+                print("password updated")
+            else:
+                active = args.cmd == "activate-user"
+                show(store.set_active(_find_user(store, args.username)["id"], active,
+                                      actor="cli"))
         elif args.cmd == "serve":
             serve(company)
     except (ValidationError, LookupError, FileNotFoundError, ValueError) as exc:

@@ -6,7 +6,9 @@ from core import auth
 
 
 @pytest.fixture(autouse=True)
-def _reset_login_throttle():
+def _reset_login_throttle(monkeypatch):
+    # These tests cover the shared env login; never touch a real database.
+    monkeypatch.setattr(auth, "_db_user_store", lambda: None)
     auth._THROTTLE.reset()
     yield
     auth._THROTTLE.reset()

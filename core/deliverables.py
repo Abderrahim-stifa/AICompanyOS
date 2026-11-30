@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from core.database import Database
+from core.permissions import requires
 from core.validator import ValidationError
 
 DOMAINS = {
@@ -103,6 +104,7 @@ class DeliverableStore:
             (action, deliverable_id, user, details, _now()),
         )
 
+    @requires("agents.run")
     def create(self, project_id: int, domain: str, title: str, content: str,
                owner: str, sources: list[str] | None = None,
                assumptions: list[str] | None = None,
@@ -163,6 +165,7 @@ class DeliverableStore:
             cleaned.append(_required_text(value, label, 1000))
         return cleaned
 
+    @requires("agents.run")
     def revise(self, deliverable_id: int, title: str, content: str, owner: str,
                sources: list[str] | None = None,
                assumptions: list[str] | None = None,
@@ -196,6 +199,7 @@ class DeliverableStore:
             self._audit(conn,"DELIVERABLE_REVISED",deliverable_id,owner,f"version={version}; review reset to draft")
         return self.get(deliverable_id)
 
+    @requires("agents.run")
     def set_status(self, deliverable_id: int, status: str, reviewer: str, note: str = "") -> dict:
         if status not in {"in_review","approved","rejected"}:
             raise ValidationError("حالة المراجعة غير صالحة.")

@@ -148,7 +148,7 @@ def main() -> None:
                 ("العملاء", "clients.png"),
                 ("المشاريع", "projects.png"),
             ):
-                page.get_by_role("link", name=label).click(timeout=15000)
+                page.get_by_role("link", name=label, exact=True).click(timeout=15000)
                 page.wait_for_timeout(1200)
                 page.screenshot(path=str(OUTPUT_DIR / filename), full_page=True)
 

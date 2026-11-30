@@ -5,6 +5,7 @@ Run:  python -m streamlit run app.py
 from __future__ import annotations
 
 import html
+from datetime import datetime, timezone
 import pandas as pd
 import sqlite3
 import plotly.express as px
@@ -18,7 +19,7 @@ from core import backup as backup_mod
 from core import ai_agents as role_agents
 from core.agent_center import build_agent_overview
 from core.smart_agent import SmartTaskAnalyzer
-from core.invoice import generate_invoice_html
+from core.invoice import generate_invoice_html, generate_saved_invoice_html
 from core.init_db import list_role_agents, load_ui_settings, save_ui_settings
 from core.service import Company
 from core.database import Database
@@ -26,6 +27,7 @@ from core.task_search import search_tasks
 from core.ui_helpers import notify_and_refresh
 from core.ui_theme import apply_custom_theme
 from core.validator import CURRENCIES, PROJECT_STATUSES, TASK_STATUSES, ValidationError
+from core.permissions import PermissionDenied, check as check_permission
 from pages.logs_page import show_logs_page
 from pages.audit_page import show_audit_page
 
@@ -1016,6 +1018,11 @@ def page_finance(company: Company) -> None:
             with st.form("create_invoice_form"):
                 selected_task_label = st.selectbox("المهمة", list(billable_options))
                 due_date = st.date_input("تاريخ الاستحقاق (اختياري)", value=None)
+                invoice_tax_rate = st.number_input(
+                    "نسبة الضريبة % (تُضاف فوق سعر المهمة)",
+                    min_value=0.0, max_value=100.0, step=0.5, format="%.2f",
+                    value=float(company.settings.default_tax_rate),
+                )
                 invoice_notes = st.text_area("ملاحظات الفاتورة", max_chars=1000)
                 if st.form_submit_button("إنشاء مسودة فاتورة"):
                     try:
@@ -1024,8 +1031,12 @@ def page_finance(company: Company) -> None:
                             due_date=due_date.isoformat() if due_date else None,
                             notes=invoice_notes,
                             user_name=CurrentUser.get_username(),
+                            tax_rate=round(invoice_tax_rate, 2),
                         )
-                        st.success(f"تم إنشاء الفاتورة {created['invoice_number']} كمسودة.")
+                        st.success(
+                            f"تم إنشاء مسودة فاتورة بإجمالي {created['amount']:,.2f} "
+                            f"{created['currency']}. يُمنح الرقم القانوني عند الإصدار."
+                        )
                         st.rerun()
                     except (ValidationError, LookupError, ValueError) as exc:
                         fail(exc)
@@ -1041,6 +1052,8 @@ def page_finance(company: Company) -> None:
                 "رقم الفاتورة": invoice["invoice_number"],
                 "المهمة": invoice["task_title"],
                 "العميل": invoice["client_name"],
+                "قبل الضريبة": f"{(invoice['subtotal'] if invoice['subtotal'] is not None else invoice['amount']):,.2f} {invoice['currency']}",
+                "الضريبة": f"{invoice['tax_amount']:,.2f} ({invoice['tax_rate']:g}%)",
                 "الإجمالي": f"{invoice['amount']:,.2f} {invoice['currency']}",
                 "المحصّل": f"{invoice['paid_amount']:,.2f} {invoice['currency']}",
                 "المسترجع": f"{invoice['refunded_amount']:,.2f} {invoice['currency']}",
@@ -1050,6 +1063,33 @@ def page_finance(company: Company) -> None:
                 "الاستحقاق": invoice["due_date"] or "—",
             })
         st.dataframe(invoice_rows, width="stretch", hide_index=True)
+        with st.expander("ملخص الضريبة المفوترة", expanded=False):
+            st.caption(
+                "الضريبة على الفواتير الصادرة في الفترة (دون المسودات والملغاة). "
+                "هذا تقرير فوترة وليس إقراراً ضريبياً، ولا يخصم المرتجعات."
+            )
+            today = datetime.now(timezone.utc).date()
+            period = st.date_input(
+                "الفترة", value=(today.replace(day=1), today), key="tax_summary_period"
+            )
+            if isinstance(period, tuple) and len(period) == 2:
+                try:
+                    report = company.tax_summary(period[0].isoformat(), period[1].isoformat())
+                    if report["lines"]:
+                        st.dataframe(
+                            [{
+                                "العملة": line["currency"], "النسبة %": line["tax_rate"],
+                                "عدد الفواتير": line["invoices"], "الصافي": line["net"],
+                                "الضريبة": line["tax"], "الإجمالي": line["gross"],
+                            } for line in report["lines"]],
+                            width="stretch", hide_index=True,
+                        )
+                    else:
+                        st.info("لا توجد فواتير صادرة في هذه الفترة.")
+                except ValueError as exc:
+                    fail(exc)
+            else:
+                st.info("اختر تاريخ البداية والنهاية.")
         invoice_options = {
             f"{item['invoice_number']} — {item['task_title']} ({item['status']})": item
             for item in invoices
@@ -1060,6 +1100,16 @@ def page_finance(company: Company) -> None:
         selected_invoice = invoice_options[selected_invoice_label]
         paid_amount = float(selected_invoice["net_paid_amount"])
         remaining = round(float(selected_invoice["amount"]) - paid_amount, 2)
+        if selected_invoice["status"] != "draft":
+            st.download_button(
+                "تنزيل الفاتورة للطباعة (HTML)",
+                data=generate_saved_invoice_html(
+                    selected_invoice, load_ui_settings(company.settings.db_path)["company_name"]
+                ),
+                file_name=f"{selected_invoice['invoice_number']}.html",
+                mime="text/html",
+                key=f"download_invoice_{selected_invoice['id']}",
+            )
         if selected_invoice["status"] == "draft":
             st.warning("هذه فاتورة مسودة؛ يجب إصدارها قبل تسجيل أي دفعة.")
             if st.button("إصدار الفاتورة", key=f"issue_invoice_{selected_invoice['id']}"):
@@ -1205,6 +1255,7 @@ def page_finance(company: Company) -> None:
 
 
 def page_settings(company: Company) -> None:
+    check_permission("settings.manage")
     st.header("⚙️ الإعدادات والنسخ الاحتياطي")
     restore_notice = st.session_state.pop("backup_restore_notice", None)
     if restore_notice:
@@ -1332,4 +1383,7 @@ def render_page(company: Company, page_function) -> None:
       <div><div class="brand-name">{__COMPANY_NAME__}</div><div class="brand-tagline">AI Business Operating System · v{APP_VERSION}</div></div>
     </div><div class="brand-accent"></div>
     """.replace("{__COMPANY_NAME__}", html.escape(preferences["company_name"])).replace("{APP_VERSION}", APP_VERSION), unsafe_allow_html=True)
-    page_function(company)
+    try:
+        page_function(company)
+    except PermissionDenied as exc:
+        st.error(str(exc))

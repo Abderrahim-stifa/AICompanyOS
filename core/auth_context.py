@@ -14,6 +14,12 @@ class CurrentUser:
         return username.strip()
 
     @staticmethod
+    def get_role() -> str | None:
+        """Role of the signed-in operator (None when not authenticated)."""
+        role = st.session_state.get("aicos_role")
+        return role if isinstance(role, str) else None
+
+    @staticmethod
     def set_username(username: str) -> str:
         if not isinstance(username, str) or not username.strip():
             raise ValueError("username must be a non-empty string")
