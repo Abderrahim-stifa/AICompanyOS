@@ -275,3 +275,43 @@ def test_backups_are_private(tmp_path):
     backup = create_backup(str(db), str(tmp_path / "bk"))
     assert stat.S_IMODE(backup.stat().st_mode) == 0o600
     assert stat.S_IMODE(backup.parent.stat().st_mode) == 0o700
+
+
+
+def test_authenticated_session_expires_after_idle_timeout(store, monkeypatch):
+    clock = [100.0]
+    monkeypatch.setattr(auth.time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(auth, "_SESSION_IDLE_TIMEOUT_SECONDS", 60)
+    monkeypatch.setattr(auth, "_SESSION_ABSOLUTE_TIMEOUT_SECONDS", 3600)
+
+    store.create_user("idle-user", PASSWORD, "viewer")
+    assert auth.authenticate("idle-user", PASSWORD) is True
+    clock[0] = 161.0
+
+    assert auth.is_authenticated() is False
+    assert auth.current_role() is None
+    assert auth._SESSION_LAST_ACTIVITY_KEY not in auth.st.session_state
+
+
+def test_authenticated_session_has_an_absolute_lifetime(store, monkeypatch):
+    clock = [100.0]
+    monkeypatch.setattr(auth.time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(auth, "_SESSION_IDLE_TIMEOUT_SECONDS", 1000)
+    monkeypatch.setattr(auth, "_SESSION_ABSOLUTE_TIMEOUT_SECONDS", 120)
+
+    store.create_user("long-user", PASSWORD, "viewer")
+    assert auth.authenticate("long-user", PASSWORD) is True
+    clock[0] = 200.0
+    assert auth.is_authenticated() is True  # activity refreshes the idle timer
+    clock[0] = 221.0
+
+    assert auth.is_authenticated() is False  # absolute lifetime still expires
+    assert auth.current_role() is None
+
+
+def test_authenticated_session_without_lifetime_metadata_fails_closed(store):
+    store.create_user("legacy-user", PASSWORD, "viewer")
+    assert auth.authenticate("legacy-user", PASSWORD) is True
+    auth.st.session_state.pop(auth._SESSION_CREATED_KEY)
+    assert auth.is_authenticated() is False
+    assert auth.current_role() is None
