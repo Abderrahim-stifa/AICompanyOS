@@ -11,13 +11,37 @@ _FORMAT = "%(asctime)s | %(levelname)-8s | %(name)s | %(message)s"
 _configured = False
 
 
+class PrivateRotatingFileHandler(RotatingFileHandler):
+    """Rotating file handler that keeps each newly opened log private."""
+
+    def _open(self):
+        stream = super()._open()
+        try:
+            Path(self.baseFilename).chmod(0o600)
+        except OSError:  # e.g. Windows or a mount without POSIX permissions
+            pass
+        return stream
+
+
 def setup_logging(log_dir: str, level: str = "INFO") -> None:
     """Configure the root 'aicos' logger once."""
     global _configured
     if _configured:
         return
 
-    Path(log_dir).mkdir(parents=True, exist_ok=True)
+    log_path = Path(log_dir)
+    log_path.mkdir(parents=True, exist_ok=True)
+    try:
+        if log_path.resolve() not in (Path.cwd(), Path(log_path.anchor)):
+            log_path.chmod(0o700)
+    except OSError:  # e.g. Windows or a mount without POSIX permissions
+        pass
+    existing_log = log_path / "aicompanyos.log"
+    if existing_log.exists():
+        try:
+            existing_log.chmod(0o600)
+        except OSError:
+            pass
     root = logging.getLogger("aicos")
     root.setLevel(getattr(logging, level.upper(), logging.INFO))
     root.propagate = False
@@ -28,8 +52,8 @@ def setup_logging(log_dir: str, level: str = "INFO") -> None:
     console.setFormatter(formatter)
     root.addHandler(console)
 
-    file_handler = RotatingFileHandler(
-        Path(log_dir) / "aicompanyos.log",
+    file_handler = PrivateRotatingFileHandler(
+        log_path / "aicompanyos.log",
         maxBytes=1_000_000,
         backupCount=5,
         encoding="utf-8",

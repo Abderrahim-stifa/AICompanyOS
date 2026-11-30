@@ -66,6 +66,16 @@ def load_settings() -> Settings:
 
 
 def save_settings(settings: Settings) -> None:
+    """Persist settings privately; this file may contain the local API key."""
     SETTINGS_FILE.parent.mkdir(parents=True, exist_ok=True)
-    with open(SETTINGS_FILE, "w", encoding="utf-8") as fh:
+    fd = os.open(SETTINGS_FILE, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    try:
+        os.fchmod(fd, 0o600)
+    except OSError:  # e.g. Windows or a mount without POSIX permissions
+        pass
+    with os.fdopen(fd, "w", encoding="utf-8") as fh:
         json.dump(settings.to_dict(), fh, indent=2, ensure_ascii=False)
+    try:
+        SETTINGS_FILE.chmod(0o600)
+    except OSError:  # e.g. Windows or a mount without POSIX permissions
+        pass
