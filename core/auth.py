@@ -9,6 +9,7 @@ from __future__ import annotations
 import hmac
 import os
 import sqlite3
+import time
 import unicodedata
 from pathlib import Path
 
@@ -25,6 +26,26 @@ _AUTH_USERNAME_KEY = "aicos_authenticated_username"
 _ROLE_KEY = "aicos_role"
 _SOURCE_KEY = "aicos_auth_source"  # "db" for user accounts, "shared" for env credentials
 _VERSION_KEY = "aicos_auth_version"
+_SESSION_CREATED_KEY = "aicos_session_created_at"
+_SESSION_LAST_ACTIVITY_KEY = "aicos_session_last_activity"
+_DEFAULT_IDLE_TIMEOUT_SECONDS = 30 * 60
+_DEFAULT_ABSOLUTE_TIMEOUT_SECONDS = 12 * 60 * 60
+
+
+def _session_timeout(name: str, default: int) -> int:
+    try:
+        value = int(os.environ.get(name, str(default)))
+    except ValueError:
+        return default
+    return min(max(value, 60), 7 * 24 * 60 * 60)
+
+
+_SESSION_IDLE_TIMEOUT_SECONDS = _session_timeout(
+    "AICOS_SESSION_IDLE_TIMEOUT_SECONDS", _DEFAULT_IDLE_TIMEOUT_SECONDS
+)
+_SESSION_ABSOLUTE_TIMEOUT_SECONDS = _session_timeout(
+    "AICOS_SESSION_ABSOLUTE_TIMEOUT_SECONDS", _DEFAULT_ABSOLUTE_TIMEOUT_SECONDS
+)
 _THROTTLE = _throttle_from_env()
 _SHARED_BUCKET = "shared:env-login"  # failures against the shared env login
 
@@ -64,7 +85,7 @@ def _db_user_store() -> UserStore | None:
 
 def _clear_session() -> None:
     for key in (_AUTHENTICATED_KEY, _AUTH_USERNAME_KEY, _ROLE_KEY, _SOURCE_KEY,
-                _VERSION_KEY, "username"):
+                _VERSION_KEY, _SESSION_CREATED_KEY, _SESSION_LAST_ACTIVITY_KEY, "username"):
         st.session_state.pop(key, None)
     set_role(None)
 
@@ -102,6 +123,29 @@ def _configured_credentials() -> tuple[str, str]:
     return username, password
 
 
+def _start_session() -> None:
+    now = time.monotonic()
+    st.session_state[_SESSION_CREATED_KEY] = now
+    st.session_state[_SESSION_LAST_ACTIVITY_KEY] = now
+
+
+def _session_is_fresh() -> bool:
+    """Enforce idle and absolute session lifetimes using the server monotonic clock."""
+    created = st.session_state.get(_SESSION_CREATED_KEY)
+    last_activity = st.session_state.get(_SESSION_LAST_ACTIVITY_KEY)
+    if not isinstance(created, (int, float)) or not isinstance(last_activity, (int, float)):
+        return False
+    now = time.monotonic()
+    if now < created or now < last_activity:
+        return False
+    if now - last_activity >= _SESSION_IDLE_TIMEOUT_SECONDS:
+        return False
+    if now - created >= _SESSION_ABSOLUTE_TIMEOUT_SECONDS:
+        return False
+    st.session_state[_SESSION_LAST_ACTIVITY_KEY] = now
+    return True
+
+
 def is_authenticated() -> bool:
     """Return whether the current session has a valid authenticated identity.
 
@@ -109,6 +153,9 @@ def is_authenticated() -> bool:
     deactivating a user or changing a role takes effect immediately.
     """
     if st.session_state.get(_AUTHENTICATED_KEY) is not True:
+        return False
+    if not _session_is_fresh():
+        _clear_session()
         return False
     username = st.session_state.get(_AUTH_USERNAME_KEY)
     source = st.session_state.get(_SOURCE_KEY, "shared")
@@ -156,6 +203,7 @@ def _login_with_account(store: UserStore, username: str, password: str) -> bool:
     st.session_state[_ROLE_KEY] = user["role"]
     st.session_state[_VERSION_KEY] = user.get("auth_version", 0)
     st.session_state["username"] = user["username"]
+    _start_session()
     return True
 
 
@@ -204,6 +252,7 @@ def authenticate(username: str, password: str) -> bool:
         st.session_state[_SOURCE_KEY] = "shared"
         st.session_state[_ROLE_KEY] = "admin"
         st.session_state["username"] = expected_username
+        _start_session()
         return True
     return False
 
