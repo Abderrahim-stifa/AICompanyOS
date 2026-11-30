@@ -212,7 +212,14 @@ class Database:
         if path != ":memory:":
             database_path = Path(path)
             database_path.parent.mkdir(parents=True, exist_ok=True)
-            if database_path.exists():
+            try:
+                fd = os.open(
+                    database_path,
+                    os.O_CREAT | os.O_EXCL | os.O_WRONLY,
+                    0o600,
+                )
+                os.close(fd)
+            except FileExistsError:
                 _restrict_database_file(database_path)
 
     @contextmanager
