@@ -95,6 +95,7 @@ def run_autopilot(company, brief: str, actor: str = "system",
             warnings.append(f"تعذر إنشاء مسودة «{CAPABILITIES[capability]['name_ar']}»: {exc}")
 
     return {
+        "brief": brief,
         "project": project,
         "tasks": tasks,
         "deliverables": deliverables,
@@ -121,3 +122,21 @@ def describe_result(result: dict[str, Any]) -> list[str]:
     lines.append("جهّزت لك تلقائياً: " + "، ".join(made) + ".")
     lines.append("هذه خطط ومسودات أولية، وليست منتجاً نهائياً: راجعها قبل الاعتماد.")
     return lines
+
+
+def build_report(result: dict[str, Any]) -> str:
+    """The whole outcome as one Markdown document, shown inline and downloadable."""
+    parts = [f"# {result['project']['name']}", f"**الطلب:** {result['brief']}"]
+    if result["fields"]:
+        parts.append("**المجالات:** " + "، ".join(result["fields"]))
+    for draft in result["deliverables"]:
+        parts.append(f"## {draft['capability_name']}\n\n{draft['content']}")
+    if result["tasks"]:
+        steps = []
+        for task in result["tasks"]:
+            steps.append(f"### {task['agent_name']}\n{task['description']}")
+        parts.append("## خطة التنفيذ حسب الوكلاء\n\n" + "\n\n".join(steps))
+    if result["questions"]:
+        parts.append("## أسئلة تحسّن النتيجة\n" + "\n".join(f"- {q}" for q in result["questions"]))
+    parts.append("> مسودة أولية مولّدة آلياً وغير متحقق منها؛ تحتاج مراجعة بشرية قبل الاعتماد.")
+    return "\n\n".join(parts)

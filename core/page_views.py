@@ -18,7 +18,7 @@ from core.auth import check_password, logout
 from core import backup as backup_mod
 from core import ai_agents as role_agents
 from core.agent_center import build_agent_overview
-from core.autopilot import describe_result, run_autopilot
+from core.autopilot import build_report, describe_result, run_autopilot
 from core.smart_agent import SmartTaskAnalyzer
 from core.invoice import generate_invoice_html, generate_saved_invoice_html
 from core.init_db import list_role_agents, load_ui_settings, save_ui_settings
@@ -271,13 +271,23 @@ def _autopilot_box(company: Company) -> None:
     if result:
         for line in describe_result(result):
             st.write(line)
+        report = build_report(result)
+        st.download_button("تحميل الخطة الكاملة", report.encode("utf-8"),
+                           file_name="plan.md", mime="text/markdown")
+        for draft in result["deliverables"]:
+            with st.expander(draft["capability_name"], expanded=True):
+                st.markdown(draft["content"])
+        if result["tasks"]:
+            with st.expander("خطة التنفيذ حسب الوكلاء", expanded=True):
+                for task in result["tasks"]:
+                    st.markdown(f"**{task['agent_name']}**")
+                    st.markdown(task["description"])
         if result["questions"]:
-            with st.expander("أسئلة تساعدني على تحسين النتيجة"):
+            with st.expander("أسئلة تحسّن النتيجة (اختيارية)"):
                 for question in result["questions"]:
                     st.markdown(f"- {question}")
         for warning in result["warnings"]:
             st.caption(warning)
-        st.caption("تجد المشروع والمهام في صفحتي «المشاريع» و«المهام»، والمسودات في «الخيارات المتقدمة».")
 
 
 def page_dashboard(company: Company) -> None:
