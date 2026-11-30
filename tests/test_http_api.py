@@ -4,9 +4,8 @@ import json
 import unittest
 from email.message import Message
 from types import SimpleNamespace
-from unittest.mock import Mock, patch
+from unittest.mock import Mock
 
-import cli
 from cli import make_handler
 from core.validator import ValidationError
 
@@ -45,7 +44,7 @@ if __name__ == "__main__":
     unittest.main()
 
 
-def _route(method, path, host="localhost", content_type=None, body=None, accounts_active=False):
+def _route(method, path, host="localhost", content_type=None, body=None):
     company = Mock()
     company.settings = SimpleNamespace(api_key="")
     handler_type = make_handler(company)
@@ -61,8 +60,10 @@ def _route(method, path, host="localhost", content_type=None, body=None, account
     response = {}
     handler._send = lambda code, payload: response.update(code=code, payload=payload)
     handler.path = path
-    # The Mock company has no real user store, so pin the "accounts active" guard.
-    with patch.object(cli, "_api_accounts_active", lambda _company: accounts_active):
+    # Route-contract tests exercise the legacy single-user API mode.
+    # The multi-user gate is tested separately with a real UserStore.
+    from unittest.mock import patch
+    with patch("cli._api_accounts_active", return_value=False):
         handler._route(method)
     return response, company
 
@@ -134,9 +135,3 @@ def test_api_business_records_have_no_write_routes():
         "POST", "/invoices", content_type="application/json", body={}
     )
     assert response["code"] == 404
-
-
-def test_api_is_refused_while_user_accounts_are_active():
-    response, company = _route("GET", "/tasks", accounts_active=True)
-    assert response["code"] == 403
-    company.db.list_tasks.assert_not_called()

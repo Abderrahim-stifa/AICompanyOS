@@ -1367,8 +1367,26 @@ def page_settings(company: Company) -> None:
 
 
 
+_PAGE_READ_PERMISSIONS = {
+    "page_dashboard": "dashboard.read",
+    "page_clients": "clients.read",
+    "page_projects": "projects.read",
+    "page_tasks": "tasks.read",
+    "page_agents": "agents.read",
+    "page_role_agents": "agents.read",
+    "page_agent_runs": "agents.read",
+    "show_intake_page": "tasks.read",
+    "show_reconciliation_page": "finance.read",
+    "page_finance": "finance.read",
+    "show_logs_page": "logs.read",
+    "show_audit_page": "audit.read",
+    "show_users_page": "users.manage",
+    "page_settings": "settings.manage",
+}
+
+
 def render_page(company: Company, page_function) -> None:
-    """Apply shared page styling and render one native multipage view."""
+    """Apply shared page styling and enforce read access for direct page URLs."""
     preferences = load_ui_settings(company.settings.db_path)
     st.markdown(RTL_CSS, unsafe_allow_html=True)
     # Keep page rendering color-neutral; the shared theme owns the palette.
@@ -1384,6 +1402,9 @@ def render_page(company: Company, page_function) -> None:
     </div><div class="brand-accent"></div>
     """.replace("{__COMPANY_NAME__}", html.escape(preferences["company_name"])).replace("{APP_VERSION}", APP_VERSION), unsafe_allow_html=True)
     try:
+        required_permission = _PAGE_READ_PERMISSIONS.get(page_function.__name__)
+        if required_permission:
+            check_permission(required_permission)
         page_function(company)
     except PermissionDenied as exc:
         st.error(str(exc))
