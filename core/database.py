@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 from decimal import ROUND_HALF_UP, Decimal
 import sqlite3
 from contextlib import contextmanager
@@ -15,6 +16,14 @@ from .validator import TASK_STATUSES, ValidationError
 
 log = get_logger("database")
 _UNSET = object()
+
+
+def _restrict_database_file(path: Path) -> None:
+    """Limit local database access to the application account where supported."""
+    try:
+        path.chmod(0o600)
+    except OSError:  # e.g. Windows or a mount without POSIX permissions
+        pass
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS tasks (
@@ -201,12 +210,17 @@ class Database:
     def __init__(self, path: str):
         self.path = path
         if path != ":memory:":
-            Path(path).parent.mkdir(parents=True, exist_ok=True)
+            database_path = Path(path)
+            database_path.parent.mkdir(parents=True, exist_ok=True)
+            if database_path.exists():
+                _restrict_database_file(database_path)
 
     @contextmanager
     def connect(self, *, immediate: bool = False):
         """Open a connection; immediate=True serializes read-check-write transactions."""
         conn = sqlite3.connect(self.path, timeout=30)
+        if self.path != ":memory:":
+            _restrict_database_file(Path(self.path))
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA foreign_keys = ON")
         try:
