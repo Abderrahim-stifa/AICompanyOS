@@ -4,13 +4,17 @@ from __future__ import annotations
 import streamlit as st
 
 from core.auth_context import CurrentUser
-from core.permissions import check as check_permission
+from core.permissions import PermissionDenied, check as check_permission
 from core.page_views import get_company, invalidate_task_caches
 from core.request_planner import build_request_plan
 from core.validator import ValidationError
 
 
-check_permission("agents.read")
+try:
+    check_permission("agents.read")
+except PermissionDenied as exc:
+    st.error(str(exc))
+    st.stop()
 
 st.title("مركز الطلبات متعددة التخصصات")
 st.caption(
