@@ -23,6 +23,7 @@ def create_backup(db_path: str, backup_dir: str, keep: int = 10) -> Path:
 
     target_dir = Path(backup_dir)
     target_dir.mkdir(parents=True, exist_ok=True)
+    _restrict(target_dir, 0o700)
     target = target_dir / f"{PREFIX}{datetime.now():%Y%m%d-%H%M%S-%f}{SUFFIX}"
 
     src = sqlite3.connect(db_path)
@@ -33,9 +34,17 @@ def create_backup(db_path: str, backup_dir: str, keep: int = 10) -> Path:
         dst.close()
         src.close()
 
+    _restrict(target, 0o600)  # backups hold password hashes and financial data
     log.info("backup created: %s", target)
     _prune(target_dir, keep)
     return target
+
+
+def _restrict(path: Path, mode: int) -> None:
+    try:
+        path.chmod(mode)
+    except OSError:  # e.g. Windows or a mount without POSIX permissions
+        pass
 
 
 def list_backups(backup_dir: str) -> list[Path]:

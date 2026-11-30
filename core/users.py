@@ -11,14 +11,29 @@ import hmac
 import os
 import re
 import secrets
+import unicodedata
 from datetime import datetime, timezone
 
 from .database import Database, _audit
-from .permissions import ROLES
+from .permissions import ROLES, requires
 from .validator import ValidationError
 
-PBKDF2_ITERATIONS = int(os.environ.get("AICOS_PBKDF2_ITERATIONS", "600000"))
+MIN_PBKDF2_ITERATIONS = 100_000  # an env override can raise the cost, never lower it below this
+
+
+def _env_iterations() -> int:
+    try:
+        value = int(os.environ.get("AICOS_PBKDF2_ITERATIONS", "600000"))
+    except ValueError:
+        value = 600_000
+    return max(value, MIN_PBKDF2_ITERATIONS)
+
+
+PBKDF2_ITERATIONS = _env_iterations()
 MIN_PASSWORD_LENGTH = 10
+MAX_PASSWORD_LENGTH = 200
+MAX_LOGIN_PASSWORD_LENGTH = 1024  # refuse to hash absurd inputs at login (CPU DoS)
+_ALLOWED_SCRIPTS = ("LATIN", "ARABIC")
 _USERNAME_RE = re.compile(r"^[\w.\-]{3,50}$")
 _ALGORITHM = "pbkdf2_sha256"
 
@@ -57,11 +72,33 @@ def validate_username(username) -> str:
     if not isinstance(username, str):
         raise ValidationError("اسم المستخدم يجب أن يكون نصاً")
     username = username.strip()
-    if not _USERNAME_RE.match(username):
+    if not _USERNAME_RE.match(username) or not _is_unambiguous(username):
         raise ValidationError(
-            "اسم المستخدم: 3 إلى 50 حرفاً من الحروف والأرقام والرموز . _ - فقط"
+            "اسم المستخدم: 3 إلى 50 حرفاً لاتينية أو عربية (دون خلط الأبجديات) "
+            "وأرقاماً والرموز . _ - فقط"
         )
     return username
+
+
+def _is_unambiguous(username: str) -> bool:
+    """Reject look-alike names: compatibility forms and mixed/foreign scripts.
+
+    Blocks e.g. fullwidth "ａdmin" or Cyrillic "аdmin" being registered next to
+    "admin" to impersonate an administrator. Only one script per name.
+    """
+    if unicodedata.normalize("NFKC", username) != username:
+        return False
+    scripts = set()
+    for ch in username:
+        if ch.isdigit() and not ch.isascii():
+            return False
+        if ch.isalpha():
+            name = unicodedata.name(ch, "")
+            script = next((s for s in _ALLOWED_SCRIPTS if name.startswith(s)), None)
+            if script is None:
+                return False
+            scripts.add(script)
+    return len(scripts) <= 1
 
 
 def validate_password(password) -> str:
@@ -69,7 +106,7 @@ def validate_password(password) -> str:
         raise ValidationError(
             f"كلمة المرور يجب ألا تقل عن {MIN_PASSWORD_LENGTH} أحرف"
         )
-    if len(password) > 200:
+    if len(password) > MAX_PASSWORD_LENGTH:
         raise ValidationError("كلمة المرور طويلة جداً")
     if password.strip() != password:
         raise ValidationError("كلمة المرور لا يجب أن تبدأ أو تنتهي بمسافة")
@@ -122,6 +159,7 @@ class UserStore:
             return self._active_admin_count(conn) > 0
 
     # ---- writes ----
+    @requires("users.manage")
     def create_user(self, username: str, password: str, role: str,
                     actor: str = "system") -> dict:
         username = validate_username(username)
@@ -151,6 +189,7 @@ class UserStore:
             params = (excluding,)
         return conn.execute(sql, params).fetchone()[0]
 
+    @requires("users.manage")
     def set_role(self, user_id: int, role: str, actor: str = "system") -> dict:
         validate_role(role)
         with self.db.connect(immediate=True) as conn:
@@ -166,13 +205,15 @@ class UserStore:
                    old=_public(old), new=_public(new))
         return _public(new)
 
+    @requires("users.manage")
     def set_active(self, user_id: int, active: bool, actor: str = "system") -> dict:
         with self.db.connect(immediate=True) as conn:
             old = self._require(conn, user_id)
             if not active and old["role"] == "admin" and old["active"] \
                     and self._active_admin_count(conn, excluding=user_id) == 0:
                 raise ValidationError("لا يمكن تعطيل آخر مدير نشط")
-            conn.execute("UPDATE users SET active = ?, updated_at = ? WHERE id = ?",
+            conn.execute("UPDATE users SET active = ?, updated_at = ?, "
+                         "auth_version = auth_version + 1 WHERE id = ?",
                          (1 if active else 0, _now(), user_id))
             new = self._require(conn, user_id)
             _audit(conn, "ACTIVATE" if active else "DEACTIVATE", "USER", user_id, actor,
@@ -180,12 +221,14 @@ class UserStore:
                    old=_public(old), new=_public(new))
         return _public(new)
 
+    @requires("users.manage")
     def change_password(self, user_id: int, new_password: str, actor: str = "system") -> None:
         validate_password(new_password)
         password_hash = hash_password(new_password)
         with self.db.connect(immediate=True) as conn:
             old = self._require(conn, user_id)
-            conn.execute("UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?",
+            conn.execute("UPDATE users SET password_hash = ?, updated_at = ?, "
+                         "auth_version = auth_version + 1 WHERE id = ?",
                          (password_hash, _now(), user_id))
             _audit(conn, "PASSWORD_CHANGE", "USER", user_id, actor,
                    f"Password changed for {old['username']}")
@@ -197,6 +240,21 @@ class UserStore:
         return row
 
     # ---- authentication ----
+    def log_login(self, username: str, success: bool) -> None:
+        """Audit a sign-in. Failures are logged only for existing accounts, so
+        random usernames cannot be used to flood the audit trail."""
+        try:
+            with self.db.connect() as conn:
+                row = conn.execute("SELECT id, username FROM users WHERE username = ?",
+                                   (str(username or "").strip(),)).fetchone()
+                if row is None:
+                    return
+                _audit(conn, "LOGIN" if success else "LOGIN_FAILED", "USER", row["id"],
+                       row["username"], f"{'Sign-in' if success else 'Failed sign-in'} "
+                       f"for {row['username']}")
+        except Exception:  # auditing must never block or break authentication
+            pass
+
     def authenticate(self, username: str, password: str) -> dict | None:
         """Return the public user record on success, else None.
 
@@ -205,6 +263,8 @@ class UserStore:
         """
         username = str(username or "").strip()
         password = str(password or "")
+        if len(password) > MAX_LOGIN_PASSWORD_LENGTH or len(username) > 200:
+            return None
         with self.db.connect() as conn:
             row = conn.execute(
                 "SELECT * FROM users WHERE username = ?", (username,)

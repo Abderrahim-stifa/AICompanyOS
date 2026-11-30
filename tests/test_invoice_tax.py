@@ -208,7 +208,7 @@ def test_reapplying_the_migration_after_rollback_never_reuses_numbers(tmp_path):
     db.init()
     first = db.issue_invoice(_draft(db)["id"])
     with db.connect() as conn:
-        for version in ("0006", "0005", "0004"):
+        for version in ("0007", "0006", "0005", "0004"):
             rollback_migration(conn, version)
     Database(str(tmp_path / "r.db")).init()  # re-apply everything
     again = Database(str(tmp_path / "r.db"))

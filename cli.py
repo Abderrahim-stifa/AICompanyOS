@@ -58,10 +58,15 @@ def make_handler(company: Company):
             self.end_headers()
             self.wfile.write(body)
 
+        timeout = 15  # seconds: drop idle/slow-loris connections instead of holding threads
+
         def _authorized(self) -> bool:
             if not api_key:
                 return True
-            return hmac.compare_digest(self.headers.get("X-API-Key", ""), api_key)
+            supplied = self.headers.get("X-API-Key", "")
+            # compare as bytes: str compare_digest raises TypeError on non-ASCII input
+            return hmac.compare_digest(supplied.encode("utf-8", "replace"),
+                                       api_key.encode("utf-8"))
 
         def _read_json(self) -> dict:
             raw_length = self.headers.get("Content-Length") or "0"
@@ -164,11 +169,18 @@ def make_handler(company: Company):
     return Handler
 
 
+MIN_PUBLIC_API_KEY_LENGTH = 24
+
+
 def serve(company: Company) -> None:
     s = company.settings
     if s.host not in ("127.0.0.1", "localhost") and not s.api_key:
         print("Refusing to listen on a public address without an API key. "
               "Set AICOS_API_KEY or keep host=127.0.0.1.", file=sys.stderr)
+        sys.exit(2)
+    if s.host not in ("127.0.0.1", "localhost") and len(s.api_key) < MIN_PUBLIC_API_KEY_LENGTH:
+        print(f"AICOS_API_KEY must be at least {MIN_PUBLIC_API_KEY_LENGTH} characters "
+              "when listening on a non-local address.", file=sys.stderr)
         sys.exit(2)
     server = ThreadingHTTPServer((s.host, s.port), make_handler(company))
     print(f"AICompanyOS API listening on http://{s.host}:{s.port}  (Ctrl+C to stop)")

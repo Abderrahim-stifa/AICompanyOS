@@ -88,7 +88,7 @@ def test_failed_account_logins_trigger_lockout(store):
     store.create_user("boss-user", PASSWORD, "admin")
     for _ in range(auth._THROTTLE.max_failures):
         assert auth.authenticate("boss-user", "wrong-password-1") is False
-    assert auth.login_lockout_remaining() > 0
+    assert auth.login_lockout_remaining("boss-user") > 0
     assert auth.authenticate("boss-user", PASSWORD) is False
 
 

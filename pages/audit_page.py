@@ -5,6 +5,7 @@ from datetime import date
 import pandas as pd
 import streamlit as st
 
+from core.csv_safe import safe_cell
 from core.date_filters import inclusive_end_date
 from core.pagination import paginate
 
@@ -46,7 +47,10 @@ def paginate_audit_logs(logs: pd.DataFrame, page: int, page_size: int = 20) -> p
 
 def audit_logs_to_csv(logs: pd.DataFrame) -> bytes:
     """Serialize audit rows as Excel-friendly UTF-8 CSV with BOM."""
-    return logs.to_csv(index=False).encode("utf-8-sig")
+    safe = logs.copy()
+    for column in safe.columns:
+        safe[column] = safe[column].map(safe_cell)  # block =,+,-,@ formula injection
+    return safe.to_csv(index=False).encode("utf-8-sig")
 
 
 def show_audit_page(company) -> None:
