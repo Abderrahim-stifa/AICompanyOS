@@ -2,7 +2,7 @@
 import pytest
 
 from core import autopilot
-from core.autopilot import describe_result, run_autopilot
+from core.autopilot import build_report, describe_result, run_autopilot
 from core.permissions import PermissionDenied, use_role
 from core.service import Company
 
@@ -84,3 +84,19 @@ def test_summary_is_plain_language_and_states_the_limits(company):
     text = " ".join(lines)
     assert "فهمت طلبك" in text and "مهام مسندة" in text and "مسودات" in text
     assert "ليست منتجاً نهائياً" in text
+
+
+def test_report_contains_the_whole_outcome_in_one_document(company):
+    result = run_autopilot(company, CAFE)
+    report = build_report(result)
+    assert report.startswith("# ") and CAFE in report
+    assert "هندسة وتطوير البرمجيات" in report
+    assert "خطة التنفيذ حسب الوكلاء" in report
+    for task in result["tasks"]:
+        assert task["agent_name"] in report
+    assert "مراجعة بشرية" in report
+
+
+def test_report_for_an_unrecognised_request_still_has_a_plan(company):
+    report = build_report(run_autopilot(company, "ساعدني في شيء ما غير واضح تماما"))
+    assert "خطة التنفيذ حسب الوكلاء" in report
