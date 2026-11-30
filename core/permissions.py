@@ -31,17 +31,19 @@ ROLE_LABELS_AR = {
 
 # Every permission is "<area>.<read|write>" or a standalone capability.
 _READ_ALL = frozenset({
-    "dashboard.read", "clients.read", "projects.read", "tasks.read",
-    "agents.read", "finance.read", "logs.read", "audit.read",
+    "dashboard.read", "clients.read", "projects.read", "tasks.read", "agents.read",
 })
+_FINANCE_AUDIT_READ = frozenset({"finance.read", "logs.read", "audit.read"})
 
 ROLE_PERMISSIONS: dict[str, frozenset[str]] = {
+    # Read-only users do not automatically receive access to financial records
+    # or audit snapshots, which may contain personal and commercially sensitive data.
     "viewer": _READ_ALL,
-    "accountant": _READ_ALL | {"finance.write"},
-    "manager": _READ_ALL | {
+    "accountant": _READ_ALL | _FINANCE_AUDIT_READ | {"finance.write"},
+    "manager": _READ_ALL | _FINANCE_AUDIT_READ | {
         "clients.write", "projects.write", "tasks.write", "agents.run", "intake.write",
     },
-    "admin": _READ_ALL | {
+    "admin": _READ_ALL | _FINANCE_AUDIT_READ | {
         "clients.write", "projects.write", "tasks.write", "agents.run", "intake.write",
         "finance.write", "settings.manage", "users.manage",
     },
