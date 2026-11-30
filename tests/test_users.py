@@ -34,6 +34,17 @@ def test_verify_rejects_malformed_hashes(stored):
     assert verify_password(GOOD, stored) is False
 
 
+def test_verify_rejects_unbounded_or_wrong_sized_hash_parameters(monkeypatch):
+    calls = []
+    monkeypatch.setattr(users_mod.hashlib, "pbkdf2_hmac",
+                        lambda *args, **kwargs: calls.append(args) or b"x" * 32)
+    assert verify_password(GOOD, "pbkdf2_sha256$999999999999$" +
+                           "AAAAAAAAAAAAAAAAAAAAAA==$" + "A" * 44) is False
+    assert verify_password(GOOD, "pbkdf2_sha256$1000$" +
+                           "AAAA$" + "A" * 44) is False
+    assert calls == []
+
+
 def test_create_user_stores_hash_not_plaintext(store, temp_db):
     user = store.create_user("alice", GOOD, "manager")
     assert user["role"] == "manager" and user["active"] == 1
