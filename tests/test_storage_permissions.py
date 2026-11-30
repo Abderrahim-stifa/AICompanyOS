@@ -50,7 +50,6 @@ def test_rotating_logs_and_directory_are_private(tmp_path, monkeypatch):
     previous_configured = logs_module._configured
     for handler in previous_handlers:
         logger.removeHandler(handler)
-        handler.close()
 
     log_dir = tmp_path / "private-logs"
     try:
