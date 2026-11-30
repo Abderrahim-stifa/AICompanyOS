@@ -36,7 +36,7 @@ def prepare_activity_log_frame(logs: list[dict]) -> pd.DataFrame:
 
 
 def show_logs_page(company) -> None:
-    st.header("📜 سجل الأنشطة")
+    st.header("سجل الأنشطة")
     logs = company.db.list_system_logs()
     if not logs:
         st.info("لا توجد أنشطة مسجلة بعد.")

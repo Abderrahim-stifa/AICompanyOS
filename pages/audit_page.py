@@ -86,7 +86,7 @@ def show_audit_page(company) -> None:
             return
     
         frame = pd.DataFrame(logs)
-        st.subheader("🔎 الفلاتر")
+        st.subheader("الفلاتر")
         users = sorted(frame.get("user_name", pd.Series(dtype=str)).dropna().astype(str).unique().tolist())
         timestamps = pd.to_datetime(frame.get("created_at"), errors="coerce", utc=True)
         valid_dates = timestamps.dropna()

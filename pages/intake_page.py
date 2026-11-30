@@ -19,7 +19,7 @@ def show_intake_page(company) -> None:
     can_review = role is None or has_permission(role, "intake.write")
     can_convert = role is None or has_permission(role, "tasks.write")
 
-    st.header("📥 طابور المهام المقترحة")
+    st.header("طابور المهام المقترحة")
     st.caption("ألصق أو استورد مهاماً مدفوعة وجدتها بنفسك. يفحصها النظام محلياً (تصنيف وتقدير ملاءمة "
                "وتنبيهات مخاطر قانونية) ولا ينفّذ شيئاً: لا تتحول لمهمة إلا بموافقتك الصريحة. "
                "التنبيهات استشارية وقد تخطئ؛ القرار لك ولشروط المنصة والقانون.")

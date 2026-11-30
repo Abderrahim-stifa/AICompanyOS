@@ -139,7 +139,7 @@ def main() -> None:
             page.get_by_label("اسم المستخدم").fill(os.environ["AICOS_AUTH_USERNAME"])
             page.get_by_label("كلمة المرور").fill(os.environ["AICOS_AUTH_PASSWORD"])
             page.get_by_role("button", name="دخول").click()
-            page.get_by_role("heading", name="لوحة التحكم").wait_for(timeout=45000)
+            page.get_by_role("heading", name="الرئيسية").wait_for(timeout=45000)
             page.wait_for_timeout(1500)
             page.screenshot(path=str(OUTPUT_DIR / "dashboard.png"), full_page=True)
 

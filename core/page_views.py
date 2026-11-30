@@ -198,26 +198,8 @@ def fail(exc: Exception) -> None:
 
 # ----------------------------------------------------------------------------- pages
 
-def page_dashboard(company: Company) -> None:
-    st.header("لوحة التحكم")
-    db = company.db
-    dashboard_data = get_dashboard_data(db.path)
-    clients = dashboard_data["clients"]
-    projects = dashboard_data["projects"]
-    tasks = dashboard_data["tasks"]
-    summary = dashboard_data["summary"]
-
-    role_overview = build_agent_overview(tasks)
-    active_role_agents = sum(item["status"] == "active" for item in role_overview)
-    c1, c2, c3, c4, c5 = st.columns(5)
-    c1.metric("👥 العملاء", len(clients))
-    c2.metric("📂 المشاريع", len(projects))
-    c3.metric("✅ المهام", len(tasks))
-    c4.metric("🤖 وكلاء الأدوار", len(role_overview))
-    c5.metric("🟢 وكلاء نشطون", active_role_agents)
-    st.caption(f"AICompanyOS v{APP_VERSION}")
-
-    st.subheader("🕒 آخر التعديلات")
+def _dashboard_details(db, role_overview) -> None:
+    st.subheader("آخر التعديلات")
     recent_logs = db.list_system_logs(limit=10)
     if recent_logs:
         recent_frame = pd.DataFrame(recent_logs)
@@ -227,14 +209,6 @@ def page_dashboard(company: Company) -> None:
         st.dataframe(recent_frame[display_columns], width="stretch", hide_index=True)
     else:
         st.info("لا توجد تعديلات مسجلة بعد.")
-
-    if can_view_dashboard_finances(CurrentUser.get_role()) and summary["money"]:
-        st.subheader("الحسابات")
-        for row in summary["money"]:
-            m1, m2, m3 = st.columns(3)
-            m1.metric(f"الدخل ({row['currency']})", f"{row['income']:,.2f}")
-            m2.metric(f"المصروفات ({row['currency']})", f"{row['expense']:,.2f}")
-            m3.metric(f"الربح ({row['currency']})", f"{row['profit']:,.2f}")
 
     st.subheader("نشاط الوكلاء السبعة")
     agent_counts = pd.DataFrame([
@@ -269,30 +243,58 @@ def page_dashboard(company: Company) -> None:
     else:
         st.info("لا توجد مهام مسندة إلى الوكلاء بعد؛ سيظهر الرسم هنا عند تسجيل أول مهمة.")
 
-    left, right = st.columns(2)
-    with left:
-        if projects:
-            df = pd.DataFrame(projects)
-            df["status"] = df["status"].map(lambda v: ar(PROJECT_AR, v))
-            counts = df.groupby("status").size().reset_index(name="العدد")
-            fig = px.pie(counts, names="status", values="العدد", title="حالة المشاريع")
-            st.plotly_chart(fig, width="stretch")
-        else:
-            st.info("أضف مشاريع لتظهر الرسوم هنا.")
-    with right:
-        if tasks:
-            df = pd.DataFrame(tasks)
-            df["status"] = df["status"].map(lambda v: ar(TASK_AR, v))
-            counts = df.groupby("status").size().reset_index(name="العدد")
-            fig = px.bar(counts, x="status", y="العدد", title="حالة المهام",
-                         labels={"status": "الحالة"})
-            st.plotly_chart(fig, width="stretch")
-        else:
-            st.info("أضف مهام لتظهر الرسوم هنا.")
+
+def _welcome_steps() -> None:
+    st.info("**مرحباً! ابدأ بثلاث خطوات:**")
+    st.markdown(
+        "1. أضف **عميلاً** من صفحة «العملاء».\n"
+        "2. أضف **مهمة** له من صفحة «المهام» (يمكنك استعمال زر «+ إضافة سريعة»).\n"
+        "3. عند إنجازها، أنشئ **فاتورة** من صفحة «الحسابات» وتابع الدفعات."
+    )
+
+
+def page_dashboard(company: Company) -> None:
+    st.header("الرئيسية")
+    db = company.db
+    dashboard_data = get_dashboard_data(db.path)
+    clients = dashboard_data["clients"]
+    projects = dashboard_data["projects"]
+    tasks = dashboard_data["tasks"]
+    summary = dashboard_data["summary"]
+
+    if not clients and not tasks:
+        _welcome_steps()
+
+    columns = st.columns(3)
+    columns[0].metric("العملاء", len(clients))
+    columns[1].metric("المشاريع", len(projects))
+    columns[2].metric("المهام", len(tasks))
+
+    if can_view_dashboard_finances(CurrentUser.get_role()) and summary["money"]:
+        st.subheader("الحسابات")
+        for row in summary["money"]:
+            m1, m2, m3 = st.columns(3)
+            m1.metric(f"الدخل ({row['currency']})", f"{row['income']:,.2f}")
+            m2.metric(f"المصروفات ({row['currency']})", f"{row['expense']:,.2f}")
+            m3.metric(f"الربح ({row['currency']})", f"{row['profit']:,.2f}")
+
+    if tasks:
+        st.subheader("حالة المهام")
+        df = pd.DataFrame(tasks)
+        df["status"] = df["status"].map(lambda v: ar(TASK_AR, v))
+        counts = df.groupby("status").size().reset_index(name="العدد")
+        fig = px.bar(counts, x="status", y="العدد", labels={"status": "الحالة"})
+        fig.update_layout(showlegend=False, margin={"l": 20, "r": 20, "t": 10, "b": 30},
+                          yaxis={"rangemode": "tozero", "dtick": 1})
+        st.plotly_chart(fig, width="stretch")
+
+    with st.expander("تفاصيل إضافية (آخر التعديلات والوكلاء)"):
+        _dashboard_details(db, build_agent_overview(tasks))
+    st.caption(f"AICompanyOS v{APP_VERSION}")
 
 
 def page_agents(company: Company) -> None:
-    st.header("🤖 مركز الوكلاء")
+    st.header("مركز الوكلاء")
     agents = company.db.list_agents()
     tasks = company.db.list_tasks()
     for agent in agents:
@@ -308,7 +310,7 @@ def page_agents(company: Company) -> None:
     results = None
     if col1.button("▶️ تشغيل المصنِّف والمدير"):
         results = agents_mod.run_pipeline(company.db)
-    if col2.button("💰 تشغيل المحاسب"):
+    if col2.button("تشغيل المحاسب"):
         results = agents_mod.run_accountant(company.db)
     if results is not None:
         if results:
@@ -470,7 +472,7 @@ def page_agent_runs(company: Company) -> None:
 
 
 def page_clients(company: Company) -> None:
-    st.header("👥 العملاء")
+    st.header("العملاء")
     table(company.db.list_clients(),
           {"id": "الرقم", "name": "الاسم", "email": "البريد", "phone": "الهاتف", "created_at": "تاريخ الإضافة"})
 
@@ -517,7 +519,7 @@ def page_clients(company: Company) -> None:
 
 
 def page_projects(company: Company) -> None:
-    st.header("📂 المشاريع")
+    st.header("المشاريع")
     table(company.db.list_projects(),
           {"id": "الرقم", "name": "المشروع", "client_name": "العميل", "status": "الحالة",
            "budget": "الميزانية", "currency": "العملة"},
@@ -605,7 +607,7 @@ def confirm_delete_dialog(company: Company, task_id: int, user_name: str) -> Non
 
 
 def page_tasks(company: Company) -> None:
-    st.header("✅ إدارة المهام")
+    st.header("إدارة المهام")
     user_name = st.text_input(
         "المستخدم الحالي",
         value=CurrentUser.get_username(),
@@ -635,7 +637,7 @@ def page_tasks(company: Company) -> None:
 
     st.subheader("جميع المهام")
     search_query = st.text_input(
-        "🔍 بحث سريع في المهام (العنوان، الوصف، أو العميل)",
+        "بحث سريع في المهام (العنوان، الوصف، أو العميل)",
         key="global_task_search",
     )
     status_filter = st.selectbox(
@@ -688,7 +690,7 @@ def page_tasks(company: Company) -> None:
                 max_chars=5000,
                 placeholder="مثال: ترجمة 500 كلمة بشكل عاجل للعميل...",
             )
-            analyze_submitted = st.form_submit_button("🧠 تحليل المهمة")
+            analyze_submitted = st.form_submit_button("تحليل المهمة")
         if analyze_submitted:
             if not analysis_input.strip():
                 st.warning("أدخل وصف المهمة أولاً.")
@@ -741,7 +743,7 @@ def page_tasks(company: Company) -> None:
             selected_project = st.selectbox(
                 "المشروع المرتبط (اختياري)", list(project_options), key="task_create_project"
             )
-            if st.form_submit_button("💾 إنشاء المهمة"):
+            if st.form_submit_button("إنشاء المهمة"):
                 try:
                     created = company.add_task({
                         "title": title, "description": description, "source": source,
@@ -839,11 +841,11 @@ def page_tasks(company: Company) -> None:
                         fail(exc)
 
             st.markdown("---")
-            st.subheader("🧾 الفواتير والتقارير")
+            st.subheader("الفواتير والتقارير")
             st.caption("يمكنك طباعة هذه الفاتورة أو حفظها كملف PDF مباشرة من المتصفح.")
 
             if st.button(
-                "📄 عرض فاتورة المهمة الحالية",
+                "عرض فاتورة المهمة الحالية",
                 type="secondary",
                 key="show_selected_task_invoice",
             ):
@@ -917,7 +919,7 @@ def page_tasks(company: Company) -> None:
     st.caption("كل عمليات الإنشاء والتعديل والنقل إلى المحذوفات والاستعادة تسجل المستخدم والكيان في سجل التدقيق.")
 
 def page_finance(company: Company) -> None:
-    st.header("💰 الحسابات")
+    st.header("الحسابات")
     for row in company.db.summary()["money"]:
         a, b, c = st.columns(3)
         a.metric(f"الدخل ({row['currency']})", f"{row['income']:,.2f}")
@@ -1261,7 +1263,7 @@ def page_finance(company: Company) -> None:
 
 def page_settings(company: Company) -> None:
     check_permission("settings.manage")
-    st.header("⚙️ الإعدادات والنسخ الاحتياطي")
+    st.header("الإعدادات والنسخ الاحتياطي")
     restore_notice = st.session_state.pop("backup_restore_notice", None)
     if restore_notice:
         st.success(restore_notice)
@@ -1351,7 +1353,7 @@ def page_settings(company: Company) -> None:
 
     st.subheader("صيانة قاعدة البيانات")
     st.caption("يعيد VACUUM بناء ملف SQLite ويستعيد الصفحات غير المستخدمة بعد الحذف. قد يستغرق وقتاً ويحتاج مساحة مؤقتة إضافية.")
-    if st.button("🧹 تحسين وضغط قاعدة البيانات", type="secondary", key="vacuum_database"):
+    if st.button("تحسين وضغط قاعدة البيانات", type="secondary", key="vacuum_database"):
         try:
             company.db.vacuum()
             st.success("تم تحسين قاعدة البيانات واستعادة المساحة غير المستخدمة بنجاح.")
