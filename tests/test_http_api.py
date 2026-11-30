@@ -60,7 +60,11 @@ def _route(method, path, host="localhost", content_type=None, body=None):
     response = {}
     handler._send = lambda code, payload: response.update(code=code, payload=payload)
     handler.path = path
-    handler._route(method)
+    # These route-contract tests model the legacy single-user API mode.
+    # Multi-user mode is covered separately by the identity-gate tests.
+    from unittest.mock import patch
+    with patch("cli._api_accounts_active", return_value=False):
+        handler._route(method)
     return response, company
 
 
