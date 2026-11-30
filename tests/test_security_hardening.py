@@ -218,10 +218,12 @@ def test_api_key_check_survives_non_ascii_header():
     assert hmac.compare_digest("é-key".encode("utf-8", "replace"), key.encode()) is False
 
 
-def test_serve_rejects_short_key_on_public_host(monkeypatch):
+def test_serve_rejects_public_host_even_with_strong_api_key(monkeypatch):
     import types
     import cli
-    company = types.SimpleNamespace(settings=types.SimpleNamespace(host="0.0.0.0", port=1, api_key="short"))
+    company = types.SimpleNamespace(settings=types.SimpleNamespace(
+        host="0.0.0.0", port=1, api_key="k" * 48
+    ))
     with pytest.raises(SystemExit):
         cli.serve(company)
 
