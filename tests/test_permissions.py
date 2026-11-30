@@ -32,7 +32,9 @@ def test_permission_matrix():
     assert not has_permission("manager", "finance.write")
     assert has_permission("accountant", "finance.write")
     assert not has_permission("accountant", "tasks.write")
-    assert has_permission("viewer", "finance.read")
+    assert not has_permission("viewer", "finance.read")
+    assert not has_permission("viewer", "audit.read")
+    assert has_permission("accountant", "finance.read")
     assert not has_permission("viewer", "tasks.write")
     assert not has_permission(None, "dashboard.read")
     assert not has_permission("nonsense", "dashboard.read")
@@ -43,6 +45,7 @@ def test_page_visibility():
     assert can_view_page("admin", "users")
     assert not can_view_page("manager", "settings")
     assert not can_view_page("viewer", "users")
+    assert not can_view_page("viewer", "finance")
     assert can_view_page("viewer", "dashboard")
     assert not can_view_page("admin", "unknown-page")
 
@@ -61,8 +64,9 @@ def test_direct_page_routes_require_read_permissions():
             permissions.check(_PAGE_READ_PERMISSIONS["show_users_page"])
     with use_role("accountant"):
         permissions.check(_PAGE_READ_PERMISSIONS["page_finance"])
+        permissions.check(_PAGE_READ_PERMISSIONS["page_tasks"])
         with pytest.raises(PermissionDenied):
-            permissions.check(_PAGE_READ_PERMISSIONS["page_tasks"])
+            permissions.check("tasks.write")
 
 
 def test_set_role_rejects_unknown_role():
