@@ -1,5 +1,6 @@
 """Human-readable audit trail with filtering and CSV export."""
 import json
+import re
 from datetime import date
 
 import pandas as pd
@@ -10,13 +11,42 @@ from core.date_filters import inclusive_end_date
 from core.pagination import paginate
 
 
+
+_SENSITIVE_AUDIT_KEYS = frozenset({
+    "email", "emailaddress", "phone", "phonenumber", "mobile", "mobilephone",
+    "address", "streetaddress", "iban", "bankaccount", "accountnumber",
+    "taxid", "nationalid", "passport", "password", "token", "apikey",
+    "secret", "contactname", "firstname", "lastname", "fullname", "personname",
+})
+_EMAIL_PATTERN = re.compile(r"(?i)\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b")
+_PHONE_PATTERN = re.compile(r"(?<!\w)(?:\+?\d[\d .()/-]{7,}\d)(?!\w)")
+
+
+def redact_audit_value(value, key: str | None = None):
+    """Mask common personal, financial, and credential fields in audit views/exports."""
+    normalized_key = re.sub(r"[^a-z0-9]", "", str(key or "").lower())
+    if normalized_key in _SENSITIVE_AUDIT_KEYS or any(
+        marker in normalized_key for marker in ("password", "secret", "token", "apikey")
+    ):
+        return "[REDACTED]"
+    if isinstance(value, dict):
+        return {item_key: redact_audit_value(item, str(item_key))
+                for item_key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [redact_audit_value(item) for item in value]
+    if isinstance(value, str):
+        value = _EMAIL_PATTERN.sub("[REDACTED_EMAIL]", value)
+        return _PHONE_PATTERN.sub("[REDACTED_PHONE]", value)
+    return value
+
+
 def _decode_snapshot(value):
     if not value:
         return None
     try:
-        return json.loads(value) if isinstance(value, str) else value
+        return redact_audit_value(json.loads(value) if isinstance(value, str) else value)
     except (TypeError, json.JSONDecodeError):
-        return {"raw": str(value)}
+        return redact_audit_value({"raw": str(value)})
 
 
 def filter_audit_logs(logs: pd.DataFrame, selected_user: str = "الكل",
@@ -49,6 +79,14 @@ def audit_logs_to_csv(logs: pd.DataFrame) -> bytes:
     """Serialize audit rows as Excel-friendly UTF-8 CSV with BOM."""
     safe = logs.copy()
     for column in safe.columns:
+        if column in {"old_values", "new_values"}:
+            safe[column] = safe[column].map(
+                lambda value: json.dumps(
+                    _decode_snapshot(value), ensure_ascii=False, sort_keys=True
+                ) if value not in (None, "") else value
+            )
+        elif column == "details":
+            safe[column] = safe[column].map(redact_audit_value)
         safe[column] = safe[column].map(safe_cell)  # block =,+,-,@ formula injection
     return safe.to_csv(index=False).encode("utf-8-sig")
 
@@ -134,7 +172,7 @@ def show_audit_page(company) -> None:
                 st.write(f"المستخدم: {row.get('user_name') or 'system'}")
                 st.write(f"التاريخ: {row.get('created_at') or '—'}")
                 if row.get("details"):
-                    st.caption(row["details"])
+                    st.caption(redact_audit_value(row["details"]))
                 before, after = st.columns(2)
                 with before:
                     st.subheader("القيم السابقة")
