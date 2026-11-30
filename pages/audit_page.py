@@ -12,22 +12,21 @@ from core.pagination import paginate
 
 
 
-_SENSITIVE_AUDIT_KEYS = frozenset({
-    "email", "emailaddress", "phone", "phonenumber", "mobile", "mobilephone",
-    "address", "streetaddress", "iban", "bankaccount", "accountnumber",
-    "taxid", "nationalid", "passport", "password", "token", "apikey",
-    "secret", "contactname", "firstname", "lastname", "fullname", "personname",
-})
+_SENSITIVE_AUDIT_KEY_MARKERS = (
+    "email", "phone", "mobile", "address", "iban", "bankaccount",
+    "accountnumber", "taxid", "taxidentifier", "nationalid", "passport",
+    "password", "token", "apikey", "secret", "contactname", "contactperson",
+    "firstname", "lastname", "fullname", "personname",
+)
 _EMAIL_PATTERN = re.compile(r"(?i)\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b")
 _PHONE_PATTERN = re.compile(r"(?<!\w)(?:\+?\d[\d .()/-]{7,}\d)(?!\w)")
+_IBAN_PATTERN = re.compile(r"(?i)\b[A-Z]{2}\d{2}(?:[\s-]?[A-Z0-9]){11,30}\b")
 
 
 def redact_audit_value(value, key: str | None = None):
     """Mask common personal, financial, and credential fields in audit views/exports."""
     normalized_key = re.sub(r"[^a-z0-9]", "", str(key or "").lower())
-    if normalized_key in _SENSITIVE_AUDIT_KEYS or any(
-        marker in normalized_key for marker in ("password", "secret", "token", "apikey")
-    ):
+    if any(marker in normalized_key for marker in _SENSITIVE_AUDIT_KEY_MARKERS):
         return "[REDACTED]"
     if isinstance(value, dict):
         return {item_key: redact_audit_value(item, str(item_key))
@@ -36,7 +35,8 @@ def redact_audit_value(value, key: str | None = None):
         return [redact_audit_value(item) for item in value]
     if isinstance(value, str):
         value = _EMAIL_PATTERN.sub("[REDACTED_EMAIL]", value)
-        return _PHONE_PATTERN.sub("[REDACTED_PHONE]", value)
+        value = _PHONE_PATTERN.sub("[REDACTED_PHONE]", value)
+        return _IBAN_PATTERN.sub("[REDACTED_IBAN]", value)
     return value
 
 
