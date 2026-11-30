@@ -169,18 +169,18 @@ def make_handler(company: Company):
     return Handler
 
 
-MIN_PUBLIC_API_KEY_LENGTH = 24
-
-
 def serve(company: Company) -> None:
     s = company.settings
-    if s.host not in ("127.0.0.1", "localhost") and not s.api_key:
-        print("Refusing to listen on a public address without an API key. "
-              "Set AICOS_API_KEY or keep host=127.0.0.1.", file=sys.stderr)
-        sys.exit(2)
-    if s.host not in ("127.0.0.1", "localhost") and len(s.api_key) < MIN_PUBLIC_API_KEY_LENGTH:
-        print(f"AICOS_API_KEY must be at least {MIN_PUBLIC_API_KEY_LENGTH} characters "
-              "when listening on a non-local address.", file=sys.stderr)
+    # This standard-library server speaks plain HTTP, not HTTPS. Never expose it
+    # directly on a public interface, even when an API key is configured.
+    # Put a TLS-terminating reverse proxy in front and keep this listener loopback-only.
+    if s.host not in LOCAL_HOSTS:
+        print(
+            "Refusing to expose the HTTP API publicly: this server does not provide TLS. "
+            "Bind to 127.0.0.1 and use a TLS-terminating reverse proxy; configure "
+            "AICOS_API_KEY for requests forwarded by that proxy.",
+            file=sys.stderr,
+        )
         sys.exit(2)
     server = ThreadingHTTPServer((s.host, s.port), make_handler(company))
     print(f"AICompanyOS API listening on http://{s.host}:{s.port}  (Ctrl+C to stop)")
