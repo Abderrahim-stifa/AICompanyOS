@@ -106,3 +106,80 @@ class LLMProviderTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# ---- free OpenAI-compatible providers ------------------------------------------------
+import json  # noqa: E402
+import pytest  # noqa: E402
+
+from core.llm_provider import REMOTE_PROVIDERS  # noqa: E402
+
+_GOOD = {"summary": "s", "deliverables": ["d"], "assumptions": ["a"], "risks": ["r"],
+         "questions": ["q"], "provenance": {"source": "x"}}
+
+
+def _response(content):
+    response = Mock()
+    response.read.return_value = json.dumps(
+        {"choices": [{"message": {"content": content}}]}).encode()
+    response.__enter__ = lambda self: self
+    response.__exit__ = lambda *a: False
+    return response
+
+
+@pytest.mark.parametrize("name", ["groq", "openrouter", "gemini"])
+def test_free_providers_are_configurable_with_their_own_default_model(name):
+    env = {"AICOS_LLM_PROVIDER": name, "AICOS_LLM_API_KEY": "k"}
+    with patch.dict("os.environ", env, clear=True):
+        config = ProviderConfig.from_env()
+    assert config.provider == name and config.model == REMOTE_PROVIDERS[name][1]
+
+
+def test_model_can_be_overridden_for_a_free_provider():
+    env = {"AICOS_LLM_PROVIDER": "groq", "AICOS_LLM_API_KEY": "k", "AICOS_LLM_MODEL": "other"}
+    with patch.dict("os.environ", env, clear=True):
+        assert ProviderConfig.from_env().model == "other"
+
+
+@pytest.mark.parametrize("name", ["groq", "openrouter", "gemini"])
+def test_free_provider_requires_a_key(name):
+    with patch.dict("os.environ", {"AICOS_LLM_PROVIDER": name}, clear=True):
+        with pytest.raises(ProviderError):
+            ProviderConfig.from_env()
+
+
+@pytest.mark.parametrize("name", ["groq", "openrouter", "gemini"])
+def test_requests_go_only_to_the_allowlisted_endpoint(name):
+    with patch("core.llm_provider.urllib.request.urlopen",
+               return_value=_response(json.dumps(_GOOD))) as call:
+        provider = OpenAIProvider("secret", provider=name)
+        assert provider.name == name
+        provider.generate("طلب اختبار")
+    request = call.call_args.args[0]
+    assert request.full_url == REMOTE_PROVIDERS[name][0]
+    body = json.loads(request.data)
+    assert ("response_format" in body) is REMOTE_PROVIDERS[name][2]
+
+
+def test_json_wrapped_in_a_code_fence_is_accepted():
+    fenced = "إليك النتيجة:\n```json\n" + json.dumps(_GOOD) + "\n```"
+    with patch("core.llm_provider.urllib.request.urlopen", return_value=_response(fenced)):
+        assert OpenAIProvider("k", provider="openrouter").generate("x")["summary"] == "s"
+
+
+def test_non_json_reply_is_a_safe_provider_error():
+    with patch("core.llm_provider.urllib.request.urlopen", return_value=_response("no json here")):
+        with pytest.raises(ProviderError):
+            OpenAIProvider("k", provider="groq").generate("x")
+
+
+def test_unknown_provider_name_cannot_pick_an_arbitrary_url():
+    with pytest.raises(ProviderError):
+        OpenAIProvider("k", provider="https://evil.example")
+
+
+def test_fallback_reports_the_requested_free_provider():
+    from core.llm_provider import create_supervised_plan
+    with patch("core.llm_provider.urllib.request.urlopen", side_effect=TimeoutError()):
+        result = create_supervised_plan("خطة لتطبيق مقهى", OpenAIProvider("k", provider="groq"))
+    assert result["provider"] == "offline" and result["requested_provider"] == "groq"

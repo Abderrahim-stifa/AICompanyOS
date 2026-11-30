@@ -1,8 +1,10 @@
 """Optional, approval-gated LLM planning provider.
 
 The default path is deterministic and offline. The optional remote adapter only
-sends a bounded planning prompt to the fixed OpenAI HTTPS endpoint; it has no
-tool, shell, filesystem, or write-action interface.
+sends a bounded planning prompt to one of a fixed allowlist of HTTPS endpoints
+(OpenAI and free-tier OpenAI-compatible services); the URL cannot be changed
+through configuration. It has no tool, shell, filesystem, or write-action
+interface.
 """
 from __future__ import annotations
 
@@ -15,8 +17,18 @@ from typing import Any, Protocol
 
 from core.request_planner import build_request_plan
 
-API_URL = "https://api.openai.com/v1/chat/completions"
-DEFAULT_MODEL = "gpt-4o-mini"
+# name -> (chat-completions URL, default model, supports response_format=json_object).
+# The allowlist is deliberate: no user-supplied URL, so no request forgery.
+REMOTE_PROVIDERS: dict[str, tuple[str, str, bool]] = {
+    "openai": ("https://api.openai.com/v1/chat/completions", "gpt-4o-mini", True),
+    "groq": ("https://api.groq.com/openai/v1/chat/completions", "llama-3.3-70b-versatile", True),
+    "openrouter": ("https://openrouter.ai/api/v1/chat/completions",
+                   "meta-llama/llama-3.3-70b-instruct:free", False),
+    "gemini": ("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+               "gemini-2.5-flash", True),
+}
+API_URL = REMOTE_PROVIDERS["openai"][0]
+DEFAULT_MODEL = REMOTE_PROVIDERS["openai"][1]
 MAX_BRIEF_LENGTH = 4000
 MAX_RESPONSE_LENGTH = 20000
 DEFAULT_TIMEOUT = 20.0
@@ -43,7 +55,9 @@ class ProviderConfig:
     @classmethod
     def from_env(cls) -> "ProviderConfig":
         provider = os.environ.get("AICOS_LLM_PROVIDER", "offline").strip().lower()
-        model = os.environ.get("AICOS_LLM_MODEL", DEFAULT_MODEL).strip() or DEFAULT_MODEL
+        model = os.environ.get("AICOS_LLM_MODEL", "").strip()
+        if not model:
+            model = REMOTE_PROVIDERS.get(provider, ("", DEFAULT_MODEL, True))[1]
         api_key = os.environ.get("AICOS_LLM_API_KEY", "").strip()
         raw_timeout = os.environ.get("AICOS_LLM_TIMEOUT", str(DEFAULT_TIMEOUT))
         try:
@@ -51,10 +65,10 @@ class ProviderConfig:
         except (TypeError, ValueError):
             timeout = DEFAULT_TIMEOUT
         timeout = min(max(timeout, 3.0), 60.0)
-        if provider not in {"offline", "openai"}:
+        if provider != "offline" and provider not in REMOTE_PROVIDERS:
             raise ProviderError("مزود LLM المحدد غير مدعوم.")
-        if provider == "openai" and not api_key:
-            raise ProviderError("مزود OpenAI مفعّل لكن مفتاح API غير مضبوط.")
+        if provider in REMOTE_PROVIDERS and not api_key:
+            raise ProviderError(f"مزود {provider} مفعّل لكن مفتاح API غير مضبوط.")
         return cls(provider=provider, model=model, api_key=api_key, timeout=timeout)
 
 
@@ -80,15 +94,33 @@ class OfflineProvider:
         }
 
 
+def _extract_json(content: str) -> Any:
+    """Parse the model's JSON, tolerating code fences or chatter around it
+    (some free models ignore json mode)."""
+    try:
+        return json.loads(content)
+    except json.JSONDecodeError:
+        start, end = content.find("{"), content.rfind("}")
+        if start == -1 or end <= start:
+            raise
+        return json.loads(content[start:end + 1])
+
+
 class OpenAIProvider:
+    """OpenAI-compatible chat-completions client for an allowlisted endpoint."""
+
     name = "openai"
 
-    def __init__(self, api_key: str, model: str = DEFAULT_MODEL,
-                 timeout: float = DEFAULT_TIMEOUT):
+    def __init__(self, api_key: str, model: str | None = None,
+                 timeout: float = DEFAULT_TIMEOUT, provider: str = "openai"):
         if not api_key:
             raise ProviderError("مفتاح API غير مضبوط.")
+        if provider not in REMOTE_PROVIDERS:
+            raise ProviderError("مزود LLM المحدد غير مدعوم.")
+        self.name = provider
+        self._url, default_model, self._json_mode = REMOTE_PROVIDERS[provider]
         self._api_key = api_key
-        self.model = model
+        self.model = model or default_model
         self.timeout = min(max(float(timeout), 3.0), 60.0)
 
     def generate(self, brief: str) -> dict[str, Any]:
@@ -103,14 +135,15 @@ class OpenAIProvider:
         payload = {
             "model": self.model,
             "temperature": 0.2,
-            "response_format": {"type": "json_object"},
             "messages": [
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": brief},
             ],
         }
+        if self._json_mode:
+            payload["response_format"] = {"type": "json_object"}
         request = urllib.request.Request(
-            API_URL,
+            self._url,
             data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
             headers={
                 "Authorization": f"Bearer {self._api_key}",
@@ -125,7 +158,7 @@ class OpenAIProvider:
                 raise ProviderError("استجابة مزود LLM تجاوزت الحد المسموح.")
             decoded = json.loads(raw.decode("utf-8"))
             content = decoded["choices"][0]["message"]["content"]
-            result = json.loads(content)
+            result = _extract_json(content)
         except ProviderError:
             raise
         except (urllib.error.URLError, TimeoutError):
@@ -167,8 +200,9 @@ def get_provider(config: ProviderConfig | None = None) -> Provider:
     config = config or ProviderConfig.from_env()
     if config.provider == "offline":
         return OfflineProvider()
-    if config.provider == "openai":
-        return OpenAIProvider(config.api_key, config.model, config.timeout)
+    if config.provider in REMOTE_PROVIDERS:
+        return OpenAIProvider(config.api_key, config.model, config.timeout,
+                              provider=config.provider)
     raise ProviderError("مزود LLM المحدد غير مدعوم.")
 
 
@@ -178,6 +212,7 @@ def create_supervised_plan(brief: str, provider: Provider | None = None) -> dict
     if not 5 <= len(brief) <= MAX_BRIEF_LENGTH:
         raise ValueError("يجب أن يكون وصف الطلب بين 5 و4000 حرف.")
     selected = provider or get_provider()
+    selected_name = selected.name
     fallback_reason = None
     try:
         output = validate_output(selected.generate(brief))
@@ -202,5 +237,5 @@ def create_supervised_plan(brief: str, provider: Provider | None = None) -> dict
     }
     if fallback_reason:
         result["fallback_reason"] = fallback_reason
-        result["requested_provider"] = "openai"
+        result["requested_provider"] = selected_name
     return result
