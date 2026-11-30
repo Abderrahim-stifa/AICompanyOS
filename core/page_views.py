@@ -27,7 +27,7 @@ from core.task_search import search_tasks
 from core.ui_helpers import notify_and_refresh
 from core.ui_theme import apply_custom_theme
 from core.validator import CURRENCIES, PROJECT_STATUSES, TASK_STATUSES, ValidationError
-from core.permissions import PermissionDenied, check as check_permission
+from core.permissions import PermissionDenied, check as check_permission, has_permission
 from pages.logs_page import show_logs_page
 from pages.audit_page import show_audit_page
 
@@ -170,6 +170,11 @@ def get_dashboard_data(db_path: str) -> dict:
     }
 
 
+def can_view_dashboard_finances(role: str | None) -> bool:
+    """Dashboard financial totals require the same permission as the finance page."""
+    return has_permission(role, "finance.read")
+
+
 def ar(mapping: dict, key: str) -> str:
     return mapping.get(key, key)
 
@@ -223,7 +228,7 @@ def page_dashboard(company: Company) -> None:
     else:
         st.info("لا توجد تعديلات مسجلة بعد.")
 
-    if summary["money"]:
+    if can_view_dashboard_finances(CurrentUser.get_role()) and summary["money"]:
         st.subheader("الحسابات")
         for row in summary["money"]:
             m1, m2, m3 = st.columns(3)
