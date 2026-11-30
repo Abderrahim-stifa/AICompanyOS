@@ -264,6 +264,7 @@ def build_parser() -> argparse.ArgumentParser:
         ua = sub.add_parser(name, help=help_text)
         ua.add_argument("username")
 
+    sub.add_parser("llm-check", help="test the configured LLM provider and explain any failure")
     sub.add_parser("serve", help="run the JSON HTTP API")
     return p
 
@@ -280,6 +281,33 @@ def _find_user(store: UserStore, username: str) -> dict:
         if user["username"].lower() == username.strip().lower():
             return user
     raise LookupError(f"user not found: {username}")
+
+
+def _llm_check() -> int:
+    """Send one tiny request to the configured provider and report the outcome.
+
+    Unlike the app, this does not fall back to offline templates, so a wrong
+    key, model or network problem is visible. The key is never printed.
+    """
+    from core.llm_provider import ProviderError, get_provider
+
+    try:
+        provider = get_provider()
+    except ProviderError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    if provider.name == "offline":
+        print("No remote provider configured (offline templates). Set AICOS_LLM_PROVIDER "
+              "to groq, gemini, openrouter or openai and AICOS_LLM_API_KEY.")
+        return 0
+    print(f"provider={provider.name} model={provider.model}")
+    try:
+        result = provider.generate("اقترح خطة قصيرة جداً لتطبيق تسيير مقهى")
+    except ProviderError as exc:
+        print(f"FAILED: {exc}", file=sys.stderr)
+        return 1
+    print("OK: " + result["summary"][:200])
+    return 0
 
 
 def show(obj) -> None:
@@ -337,6 +365,8 @@ def main(argv=None) -> int:
                 active = args.cmd == "activate-user"
                 show(store.set_active(_find_user(store, args.username)["id"], active,
                                       actor="cli"))
+        elif args.cmd == "llm-check":
+            return _llm_check()
         elif args.cmd == "serve":
             serve(company)
     except (ValidationError, LookupError, FileNotFoundError, ValueError) as exc:

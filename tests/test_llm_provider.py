@@ -183,3 +183,57 @@ def test_fallback_reports_the_requested_free_provider():
     with patch("core.llm_provider.urllib.request.urlopen", side_effect=TimeoutError()):
         result = create_supervised_plan("خطة لتطبيق مقهى", OpenAIProvider("k", provider="groq"))
     assert result["provider"] == "offline" and result["requested_provider"] == "groq"
+
+
+# ---- actionable provider errors and the llm-check command -------------------------------
+import io  # noqa: E402
+import urllib.error  # noqa: E402
+
+
+def _http_error(code):
+    return urllib.error.HTTPError("https://x", code, "err", {}, io.BytesIO(b"secret-body"))
+
+
+@pytest.mark.parametrize("code,fragment", [
+    (401, "مفتاح"), (403, "مفتاح"), (404, "النموذج"), (400, "النموذج"),
+    (429, "الحصة"), (503, "غير متاحة"),
+])
+def test_http_errors_explain_the_cause_without_leaking_anything(code, fragment):
+    with patch("core.llm_provider.urllib.request.urlopen", side_effect=_http_error(code)):
+        with pytest.raises(ProviderError) as exc:
+            OpenAIProvider("do-not-leak", provider="groq").generate("x")
+    assert fragment in str(exc.value)
+    assert "do-not-leak" not in str(exc.value) and "secret-body" not in str(exc.value)
+
+
+def test_llm_check_reports_success(tmp_path, monkeypatch, capsys):
+    import cli
+    monkeypatch.setenv("AICOS_DB_PATH", str(tmp_path / "c.db"))
+    monkeypatch.setenv("AICOS_LOG_DIR", str(tmp_path / "logs"))
+    monkeypatch.setenv("AICOS_LLM_PROVIDER", "groq")
+    monkeypatch.setenv("AICOS_LLM_API_KEY", "k-secret")
+    with patch("core.llm_provider.urllib.request.urlopen", return_value=_response(json.dumps(_GOOD))):
+        assert cli.main(["llm-check"]) == 0
+    out = capsys.readouterr().out
+    assert "provider=groq" in out and "OK" in out and "k-secret" not in out
+
+
+def test_llm_check_reports_a_rejected_key(tmp_path, monkeypatch, capsys):
+    import cli
+    monkeypatch.setenv("AICOS_DB_PATH", str(tmp_path / "c.db"))
+    monkeypatch.setenv("AICOS_LOG_DIR", str(tmp_path / "logs"))
+    monkeypatch.setenv("AICOS_LLM_PROVIDER", "gemini")
+    monkeypatch.setenv("AICOS_LLM_API_KEY", "k-secret")
+    with patch("core.llm_provider.urllib.request.urlopen", side_effect=_http_error(403)):
+        assert cli.main(["llm-check"]) == 1
+    err = capsys.readouterr().err
+    assert "FAILED" in err and "مفتاح" in err and "k-secret" not in err
+
+
+def test_llm_check_without_a_provider_explains_how_to_enable(tmp_path, monkeypatch, capsys):
+    import cli
+    monkeypatch.setenv("AICOS_DB_PATH", str(tmp_path / "c.db"))
+    monkeypatch.setenv("AICOS_LOG_DIR", str(tmp_path / "logs"))
+    monkeypatch.delenv("AICOS_LLM_PROVIDER", raising=False)
+    assert cli.main(["llm-check"]) == 0
+    assert "AICOS_LLM_PROVIDER" in capsys.readouterr().out
