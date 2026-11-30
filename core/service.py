@@ -134,6 +134,7 @@ class Company:
             ),
         )
 
+    @requires("finance.read")
     def tax_summary(self, start_date, end_date) -> dict:
         return self.db.tax_summary(
             clean_text(start_date, "start_date", max_len=10),
