@@ -34,9 +34,10 @@ def test_sqlite_database_is_created_and_restricted_to_owner(tmp_path):
 def test_database_rejects_directory_as_database_path(tmp_path):
     directory = tmp_path / "not-a-database"
     directory.mkdir()
+    original_mode = _mode(directory)
     with pytest.raises(IsADirectoryError):
         Database(str(directory))
-    assert _mode(directory) == 0o700
+    assert _mode(directory) == original_mode
 
 
 def test_settings_file_is_created_with_private_permissions(tmp_path, monkeypatch):
