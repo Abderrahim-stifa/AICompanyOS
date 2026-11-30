@@ -136,12 +136,14 @@ def restore_backup(backup_file: str, db_path: str) -> Path | None:
         finally:
             dst.close()
             src.close()
+        _restrict(safety, 0o600)  # pre-restore copy contains the complete live database
 
     fd, temporary_name = tempfile.mkstemp(
         prefix=f".{target.stem}.restore-", suffix=SUFFIX, dir=target.parent
     )
     os.close(fd)
     temporary = Path(temporary_name)
+    _restrict(temporary, 0o600)
     try:
         src = sqlite3.connect(backup)
         dst = sqlite3.connect(temporary)
