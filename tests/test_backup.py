@@ -144,6 +144,13 @@ class BackupTests(unittest.TestCase):
         from core.database import Database
         from core.services.user_service import UserService
 
+        pepper_patch = patch.dict(
+            "os.environ",
+            {"AICOS_AUTH_PEPPER": "test-only-pepper-value-with-at-least-32-bytes"},
+        )
+        pepper_patch.start()
+        self.addCleanup(pepper_patch.stop)
+
         database = Database(str(self.db))
         database.init()
         users = UserService(database)
