@@ -87,3 +87,24 @@ def test_filtered_audit_csv_exports_only_matching_rows_and_keeps_arabic():
     assert headers == list(frame.columns)
     assert [row["id"] for row in rows] == ["1"]
     assert rows[0]["details"] == "تعديل المهمة"
+
+
+
+def test_audit_export_redacts_personal_financial_and_credential_fields():
+    frame = pd.DataFrame([{
+        "id": 9,
+        "details": "Contact owner at private@example.test or +1 415 555 0134",
+        "old_values": '{"email":"private@example.test","phone":"+1 415 555 0134","name":"Acme","api_key":"secret-value"}',
+        "new_values": '{"iban":"MA640000000000000000000000","contact_name":"Sara"}',
+    }])
+
+    headers, rows = _read_csv(audit_logs_to_csv(frame))
+    exported = rows[0]
+
+    assert headers == list(frame.columns)
+    assert "private@example.test" not in str(exported)
+    assert "415 555 0134" not in str(exported)
+    assert "secret-value" not in str(exported)
+    assert "[REDACTED]" in exported["old_values"]
+    assert "Acme" in exported["old_values"]
+    assert "[REDACTED_EMAIL]" in exported["details"]
