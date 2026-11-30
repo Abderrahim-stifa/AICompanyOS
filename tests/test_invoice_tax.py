@@ -7,6 +7,7 @@ import pytest
 
 from core.service import Company
 from core.validator import ValidationError, clean_tax_rate
+from core.permissions import PermissionDenied, use_role
 
 YEAR = datetime.now(timezone.utc).year
 
@@ -150,6 +151,14 @@ def company(tmp_path, monkeypatch):
     monkeypatch.setenv("AICOS_LOG_DIR", str(tmp_path / "logs"))
     monkeypatch.setenv("AICOS_DEFAULT_TAX_RATE", "20")
     return Company()
+
+
+def test_tax_summary_requires_finance_read_permission(company):
+    with use_role("viewer"):
+        with pytest.raises(PermissionDenied):
+            company.tax_summary("2026-01-01", "2026-12-31")
+    with use_role("manager"):
+        assert "totals" in company.tax_summary("2026-01-01", "2026-12-31")
 
 
 def test_service_uses_default_rate_from_settings(company):
