@@ -4,6 +4,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from core.agents import run_pipeline
 from core.autopilot import run_autopilot
 from core.permissions import check
 
@@ -12,6 +13,9 @@ CREATE_WORDS = ("أنشئ", "أضف", "سجل", "اضف", "create", "add")
 SEARCH_WORDS = ("ابحث", "بحث", "اعثر", "search", "find")
 LIST_WORDS = ("اعرض", "عرض", "قائمة", "list", "show")
 EXECUTE_WORDS = ("نفذ", "نفذ لي", "execute", "run")
+COMPLETE_WORDS = ("أنجز", "تمت", "اكمل", "أكمل", "complete", "done")
+START_WORDS = ("ابدأ", "شغل", "شغّل", "start")
+HELP_WORDS = ("مساعدة", "وش تقدر", "ماذا تفعل", "help")
 
 
 def _normalized(text: str) -> str:
@@ -61,12 +65,29 @@ def _clean_search_query(text: str) -> str:
     return " ".join(words).strip()
 
 
-def run_chat_command(company, text: str, actor: str = "system") -> dict[str, Any]:
+def run_chat_command(company, text: str, actor: str = "system",
+                     context: dict[str, Any] | None = None) -> dict[str, Any]:
     """Execute a small, bounded set of local commands; never searches externally."""
     original = " ".join((text or "").split())
     normalized = _normalized(original)
+    context = context or {}
     if len(original) < 3:
         raise ValueError("اكتب أمراً أو سؤالاً أوضح.")
+
+    if _contains(normalized, HELP_WORDS):
+        return {
+            "intent": "help",
+            "summary": (
+                "يمكنني الآن إنشاء مهام ومشاريع وعملاء، وعرض والبحث في سجلات التطبيق، "
+                "تشغيل الوكلاء على المهام المسندة، وإنشاء مشروع وخطة ومسودات عمل آمنة للمراجعة."
+            ),
+            "suggestions": [
+                "أنشئ مهمة متابعة العملاء",
+                "اعرض مهامي",
+                "نفذ لي برنامجاً لتسيير مقهى",
+                "شغّل الوكلاء",
+            ],
+        }
 
     if _contains(normalized, SEARCH_WORDS) or _contains(normalized, LIST_WORDS):
         if "عميل" in normalized or "client" in normalized:
@@ -147,6 +168,44 @@ def run_chat_command(company, text: str, actor: str = "system") -> dict[str, Any
             )
             return {"intent": "create_task", "row": row,
                     "summary": f"تم إنشاء المهمة «{row['title']}»."}
+
+    if _contains(normalized, START_WORDS) and ("وكيل" in normalized or "agent" in normalized):
+        check("agents.run")
+        check("tasks.write")
+        results = run_pipeline(company.db)
+        return {
+            "intent": "run_agents",
+            "rows": results,
+            "summary": (
+                f"شغّلت خط الوكلاء المحلي؛ نفذت {len(results)} إجراءً."
+                if results else "شغّلت خط الوكلاء، ولا توجد مهام جاهزة للتنفيذ الآن."
+            ),
+        }
+
+    if normalized in {"نفذها", "نفذ ذلك", "نفذها الآن", "continue", "proceed"}:
+        last_result = context.get("last_execute_result")
+        if not last_result:
+            raise ValueError("ما زالت لا توجد نتيجة سابقة لتنفيذها. قل مثلاً «نفذ لي برنامج مقهى».")
+        project = last_result["result"]["project"]
+        tasks = last_result["result"]["tasks"]
+        return {
+            "intent": "continue_request",
+            "project": project,
+            "tasks": tasks,
+            "summary": (
+                f"نتيجة التنفيذ السابقة جاهزة للمراجعة: المشروع «{project['name']}»، "
+                f"{len(tasks)} مهمة مسندة، ولا يُنفذ أي عمل خارجي تلقائياً."
+            ),
+        }
+
+    if _contains(normalized, COMPLETE_WORDS):
+        numbers = re.findall(r"\d+", original)
+        if not numbers:
+            raise ValueError("حدد رقم المهمة التي أكملتها، مثلاً «أكمل المهمة 5».")
+        task_id = int(numbers[0])
+        company.set_task_status(task_id, "done")
+        return {"intent": "complete_task", "task_id": task_id,
+                "summary": f"تم تحديث المهمة #{task_id} إلى مكتملة."}
 
     if _contains(normalized, EXECUTE_WORDS):
         result = run_autopilot(company, original, actor=actor)

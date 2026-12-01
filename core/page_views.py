@@ -273,7 +273,12 @@ def _autopilot_box(company: Company) -> None:
             with st.status(":shimmer[أفهم الأمر وأجهز النتيجة]", type="compact") as status:
                 try:
                     outcome = run_chat_command(
-                        company, prompt, actor=CurrentUser.get_username()
+                        company,
+                        prompt,
+                        actor=CurrentUser.get_username(),
+                        context={
+                            "last_execute_result": st.session_state.get("last_execute_result")
+                        },
                     )
                     status.update(label="اكتملت المهمة", state="complete")
                 except (ValueError, ValidationError, PermissionDenied, LookupError) as exc:
@@ -285,6 +290,7 @@ def _autopilot_box(company: Company) -> None:
                 st.markdown(outcome["summary"])
                 if outcome["intent"] == "execute_request":
                     result = outcome["result"]
+                    st.session_state["last_execute_result"] = outcome
                     invalidate_task_caches()
                     get_dashboard_data.clear()
                     for line in describe_result(result):
@@ -308,6 +314,18 @@ def _autopilot_box(company: Company) -> None:
                         st.dataframe(rows, width="stretch", hide_index=True)
                     else:
                         st.info("لا توجد نتائج مطابقة.")
+                elif outcome["intent"] == "run_agents":
+                    rows = outcome["rows"]
+                    if rows:
+                        st.dataframe(rows, width="stretch", hide_index=True)
+                elif outcome["intent"] in ("help", "continue_request", "complete_task"):
+                    if outcome["intent"] == "help":
+                        st.pills(
+                            "أمثلة للأوامر:",
+                            outcome["suggestions"],
+                            label_visibility="collapsed",
+                            key=f"chat_suggestions_{len(st.session_state['chat_messages'])}",
+                        )
                 elif outcome["intent"] in ("create_client", "create_project", "create_task"):
                     invalidate_task_caches()
                     get_dashboard_data.clear()
