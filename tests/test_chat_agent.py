@@ -44,6 +44,18 @@ def test_search_tasks_by_chat(company):
     assert len(result["rows"]) == 1
 
 
+def test_show_my_tasks_lists_all_tasks(company):
+    company.add_task_analyzed({
+        "title": "متابعة الحساب",
+        "description": "مراجعة الفواتير",
+        "source": "test",
+        "currency": "MAD",
+    })
+    result = run_chat_command(company, "اعرض مهامي")
+    assert result["intent"] == "search_tasks"
+    assert len(result["rows"]) == 1
+
+
 def test_execute_request_creates_safe_autopilot_drafts(company):
     result = run_chat_command(company, "نفذ لي برنامج لتسيير مقهى")
     assert result["intent"] == "execute_request"

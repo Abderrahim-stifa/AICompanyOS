@@ -48,6 +48,19 @@ def _searchable(text: str) -> str:
     )
 
 
+def _clean_search_query(text: str) -> str:
+    """Remove possessive pronoun fragments left after Arabic command words."""
+    words = []
+    for word in text.split():
+        if len(word) == 1 and word in ("ي", "نا", "ها", "هم", "ك"):
+            continue
+        if word.endswith("ي") and len(word) > 2:
+            word = word[:-1]
+        if word:
+            words.append(word)
+    return " ".join(words).strip()
+
+
 def run_chat_command(company, text: str, actor: str = "system") -> dict[str, Any]:
     """Execute a small, bounded set of local commands; never searches externally."""
     original = " ".join((text or "").split())
@@ -97,6 +110,7 @@ def run_chat_command(company, text: str, actor: str = "system") -> dict[str, Any
             normalized,
             flags=re.I,
         ).strip()
+        query = _clean_search_query(query)
         rows = [
             row for row in company.db.list_tasks()
             if not query or _searchable(query) in _searchable(" ".join(
