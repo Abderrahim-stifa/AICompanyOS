@@ -32,6 +32,13 @@ DEFAULT_MODEL = REMOTE_PROVIDERS["openai"][1]
 MAX_BRIEF_LENGTH = 4000
 MAX_RESPONSE_LENGTH = 20000
 DEFAULT_TIMEOUT = 20.0
+FREE_PROVIDERS = ("groq", "gemini", "openrouter")
+PROVIDER_KEY_ENV = {
+    "groq": "AICOS_LLM_GROQ_API_KEY",
+    "gemini": "AICOS_LLM_GEMINI_API_KEY",
+    "openrouter": "AICOS_LLM_OPENROUTER_API_KEY",
+    "openai": "AICOS_LLM_OPENAI_API_KEY",
+}
 
 
 class ProviderError(RuntimeError):
@@ -51,14 +58,29 @@ class ProviderConfig:
     model: str = DEFAULT_MODEL
     api_key: str = ""
     timeout: float = DEFAULT_TIMEOUT
+    fallbacks: tuple[str, ...] = ()
 
     @classmethod
     def from_env(cls) -> "ProviderConfig":
         provider = os.environ.get("AICOS_LLM_PROVIDER", "offline").strip().lower()
         model = os.environ.get("AICOS_LLM_MODEL", "").strip()
+        legacy_key = os.environ.get("AICOS_LLM_API_KEY", "").strip()
+        provider_key = PROVIDER_KEY_ENV.get(provider, "")
+        api_key = (os.environ.get(provider_key, "").strip()
+                   if provider_key else "")
+        if not api_key:
+            api_key = legacy_key
+
+        fallback_names = tuple(
+            name.strip().lower()
+            for name in os.environ.get("AICOS_LLM_FALLBACKS", "").split(",")
+            if name.strip()
+        )
+        for name in fallback_names:
+            if name not in REMOTE_PROVIDERS:
+                raise ProviderError("قائمة مزودي LLM البدلاء تحتوي مزوداً غير مدعوم.")
         if not model:
             model = REMOTE_PROVIDERS.get(provider, ("", DEFAULT_MODEL, True))[1]
-        api_key = os.environ.get("AICOS_LLM_API_KEY", "").strip()
         raw_timeout = os.environ.get("AICOS_LLM_TIMEOUT", str(DEFAULT_TIMEOUT))
         try:
             timeout = float(raw_timeout)
@@ -69,7 +91,8 @@ class ProviderConfig:
             raise ProviderError("مزود LLM المحدد غير مدعوم.")
         if provider in REMOTE_PROVIDERS and not api_key:
             raise ProviderError(f"مزود {provider} مفعّل لكن مفتاح API غير مضبوط.")
-        return cls(provider=provider, model=model, api_key=api_key, timeout=timeout)
+        return cls(provider=provider, model=model, api_key=api_key,
+                   timeout=timeout, fallbacks=fallback_names)
 
 
 class OfflineProvider:
@@ -221,22 +244,58 @@ def get_provider(config: ProviderConfig | None = None) -> Provider:
     raise ProviderError("مزود LLM المحدد غير مدعوم.")
 
 
+def get_provider_chain(config: ProviderConfig | None = None) -> list[Provider]:
+    """Build a verified free-first remote chain, then return to local templates."""
+    config = config or ProviderConfig.from_env()
+    if config.provider == "offline":
+        names = FREE_PROVIDERS
+    else:
+        names = (config.provider,) + config.fallbacks
+
+    chain: list[Provider] = []
+    seen: set[str] = set()
+    for name in names:
+        if name in seen:
+            continue
+        seen.add(name)
+        key_env = PROVIDER_KEY_ENV.get(name, "")
+        api_key = os.environ.get(key_env, "").strip() if key_env else ""
+        if not api_key and config.provider != "offline":
+            api_key = os.environ.get("AICOS_LLM_API_KEY", "").strip()
+        if not api_key:
+            continue
+        model = (config.model if name == config.provider
+                 else REMOTE_PROVIDERS[name][1])
+        chain.append(OpenAIProvider(api_key, model, config.timeout, provider=name))
+    chain.append(OfflineProvider())
+    return chain
+
+
 def create_supervised_plan(brief: str, provider: Provider | None = None) -> dict[str, Any]:
     """Generate a draft plan; never executes or approves consequential actions."""
     brief = (brief or "").strip()
     if not 5 <= len(brief) <= MAX_BRIEF_LENGTH:
         raise ValueError("يجب أن يكون وصف الطلب بين 5 و4000 حرف.")
-    selected = provider or get_provider()
-    selected_name = selected.name
-    fallback_reason = None
-    try:
-        output = validate_output(selected.generate(brief))
-    except ProviderError as exc:
-        if selected.name == "offline":
-            raise
-        fallback_reason = str(exc)
-        selected = OfflineProvider()
-        output = validate_output(selected.generate(brief))
+    if provider is not None:
+        chain = [provider, OfflineProvider()]
+    else:
+        chain = get_provider_chain()
+    selected = chain[-1]
+    output = None
+    failures: list[str] = []
+    for candidate in chain:
+        try:
+            output = validate_output(candidate.generate(brief))
+            selected = candidate
+            break
+        except ProviderError as exc:
+            failures.append(f"{candidate.name}: {exc}")
+            if candidate.name == "offline":
+                raise
+    if output is None:
+        raise ProviderError("تعذر توليد المسودة من المزودات المتاحة.")
+    selected_name = chain[0].name
+    fallback_reason = "; ".join(failures) if selected.name == "offline" and failures else None
     result = {
         **output,
         "provider": selected.name,

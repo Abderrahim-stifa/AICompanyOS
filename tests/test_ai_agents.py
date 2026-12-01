@@ -22,6 +22,26 @@ class RoleAgentTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             run_agent("ceo", "  ")
 
+    def test_optional_provider_success_is_marked_as_unverified_draft(self):
+        class MockProvider:
+            name = "groq"
+            model = "free-model"
+
+            def generate(self, brief):
+                return {
+                    "summary": "خطة LLM",
+                    "deliverables": ["خطوة معتمدة للمراجعة"],
+                    "assumptions": ["افتراض واحد"],
+                    "risks": ["خطر واحد"],
+                    "questions": ["هل تم التأكيد؟"],
+                    "provenance": {"source": "model_draft"},
+                }
+
+        result = run_agent("ceo", "إطلاق منصة لإدارة المشاريع", MockProvider())
+        self.assertEqual(result["provider"], "groq")
+        self.assertEqual(result["mode"], "LLM")
+        self.assertIn("غير متحقق", result["notice"])
+
 
 if __name__ == "__main__":
     unittest.main()

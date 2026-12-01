@@ -49,7 +49,7 @@ COMMON = [
     "توثيق الافتراضات والمخاطر والنتيجة المتوقعة.",
 ]
 
-def run_agent(agent_key: str, brief: str) -> dict:
+def run_agent(agent_key: str, brief: str, provider=None) -> dict:
     """Return a transparent, deterministic work plan for one of the seven roles."""
     if agent_key not in AGENTS:
         raise ValueError("وكيل غير معروف")
@@ -116,6 +116,40 @@ def run_agent(agent_key: str, brief: str) -> dict:
         ),
     }
     title, steps, questions = plans[agent_key]
+    try:
+        from core.llm_provider import create_supervised_plan, ProviderError
+        role_name = AGENTS[agent_key]["name_ar"]
+        draft = create_supervised_plan(
+            f"الدور المطلوب: {role_name}\nالغرض: {AGENTS[agent_key]['purpose']}\n"
+            f"المهمة: {brief}\nأنتج خطة عملية مفصلة ومحددة للوكيل دون تنفيذ أي إجراء.",
+            provider,
+        )
+        if draft["provider"] != "offline" or provider is not None:
+            title = draft["summary"][:200]
+            steps = draft["deliverables"]
+            questions = draft["questions"]
+            return {
+                "agent": role_name,
+                "purpose": AGENTS[agent_key]["purpose"],
+                "brief": brief,
+                "title": title,
+                "steps": steps,
+                "questions": questions,
+                "common": COMMON,
+                "mode": draft["mode"],
+                "provider": draft["provider"],
+                "model": draft["model"],
+                "generation_metadata": {
+                    "provider": draft["provider"],
+                    "model": draft["model"],
+                    "mode": draft["mode"],
+                    "verification": "not_verified",
+                    "fallback_reason": draft.get("fallback_reason"),
+                },
+                "notice": draft["notice"],
+            }
+    except (ProviderError, ValueError):
+        pass
     return {
         "agent": AGENTS[agent_key]["name_ar"],
         "purpose": AGENTS[agent_key]["purpose"],

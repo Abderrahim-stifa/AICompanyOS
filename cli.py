@@ -289,25 +289,30 @@ def _llm_check() -> int:
     Unlike the app, this does not fall back to offline templates, so a wrong
     key, model or network problem is visible. The key is never printed.
     """
-    from core.llm_provider import ProviderError, get_provider
+    from core.llm_provider import ProviderError, get_provider_chain
 
     try:
-        provider = get_provider()
+        chain = get_provider_chain()
     except ProviderError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
-    if provider.name == "offline":
+    remote = [provider for provider in chain if provider.name != "offline"]
+    if not remote:
         print("No remote provider configured (offline templates). Set AICOS_LLM_PROVIDER "
-              "to groq, gemini, openrouter or openai and AICOS_LLM_API_KEY.")
+              "to groq, gemini, openrouter or openai and its API key.")
         return 0
-    print(f"provider={provider.name} model={provider.model}")
-    try:
-        result = provider.generate("اقترح خطة قصيرة جداً لتطبيق تسيير مقهى")
-    except ProviderError as exc:
-        print(f"FAILED: {exc}", file=sys.stderr)
-        return 1
-    print("OK: " + result["summary"][:200])
-    return 0
+    failures = []
+    for provider in remote:
+        print(f"trying provider={provider.name} model={provider.model}")
+        try:
+            result = provider.generate("اقترح خطة قصيرة جداً لتطبيق تسيير مقهى")
+            print("OK: " + result["summary"][:200])
+            return 0
+        except ProviderError as exc:
+            failures.append(f"{provider.name}: {exc}")
+            print(f"FAILED {provider.name}: {exc}", file=sys.stderr)
+    print("Offline fallback: none of the configured remote providers succeeded.", file=sys.stderr)
+    return 1
 
 
 def show(obj) -> None:

@@ -5,7 +5,7 @@ from unittest.mock import Mock, patch
 
 from core.llm_provider import (
     OfflineProvider, OpenAIProvider, ProviderConfig, ProviderError,
-    create_supervised_plan, get_provider, validate_output,
+    create_supervised_plan, get_provider, get_provider_chain, validate_output,
 )
 
 
@@ -176,6 +176,40 @@ def test_non_json_reply_is_a_safe_provider_error():
 def test_unknown_provider_name_cannot_pick_an_arbitrary_url():
     with pytest.raises(ProviderError):
         OpenAIProvider("k", provider="https://evil.example")
+
+
+def test_separate_free_provider_key_env_and_legacy_key(monkeypatch):
+    monkeypatch.setenv("AICOS_LLM_PROVIDER", "groq")
+    monkeypatch.setenv("AICOS_LLM_GROQ_API_KEY", "groq-specific")
+    monkeypatch.setenv("AICOS_LLM_API_KEY", "legacy")
+    config = ProviderConfig.from_env()
+    assert config.api_key == "groq-specific"
+
+    monkeypatch.delenv("AICOS_LLM_GROQ_API_KEY")
+    config = ProviderConfig.from_env()
+    assert config.api_key == "legacy"
+
+
+def test_free_first_chain_is_offline_first_when_not_configured(monkeypatch):
+    monkeypatch.delenv("AICOS_LLM_PROVIDER", raising=False)
+    monkeypatch.delenv("AICOS_LLM_API_KEY", raising=False)
+    monkeypatch.delenv("AICOS_LLM_GROQ_API_KEY", raising=False)
+    monkeypatch.delenv("AICOS_LLM_GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("AICOS_LLM_OPENROUTER_API_KEY", raising=False)
+    chain = get_provider_chain()
+    assert len(chain) == 1
+    assert isinstance(chain[0], OfflineProvider)
+
+
+def test_chain_tries_configured_free_provider_then_offline(monkeypatch):
+    monkeypatch.setenv("AICOS_LLM_PROVIDER", "groq")
+    monkeypatch.setenv("AICOS_LLM_GROQ_API_KEY", "k")
+    with patch("core.llm_provider.urllib.request.urlopen",
+               side_effect=TimeoutError()):
+        result = create_supervised_plan("خطة لتطبيق مقهى")
+    assert result["provider"] == "offline"
+    assert result["requested_provider"] == "groq"
+    assert "fallback_reason" in result
 
 
 def test_fallback_reports_the_requested_free_provider():

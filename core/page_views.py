@@ -19,6 +19,7 @@ from core import backup as backup_mod
 from core import ai_agents as role_agents
 from core.agent_center import build_agent_overview
 from core.autopilot import build_report, describe_result, run_autopilot
+from core.chat_agent import run_chat_command
 from core.smart_agent import SmartTaskAnalyzer
 from core.invoice import generate_invoice_html, generate_saved_invoice_html
 from core.init_db import list_role_agents, load_ui_settings, save_ui_settings
@@ -246,48 +247,77 @@ def _dashboard_details(db, role_overview) -> None:
 
 
 def _autopilot_box(company: Company) -> None:
-    """The one input most people need: describe the goal, the system does the rest."""
+    """Chat-style command center for local planning and CRUD."""
     role = CurrentUser.get_role()
-    if not all(has_permission(role, p) for p in ("projects.write", "tasks.write", "agents.run")):
+    if not has_permission(role, "dashboard.read"):
         return
-    st.subheader("ماذا تريد أن تنجز؟")
-    with st.form("autopilot_form", clear_on_submit=True):
-        brief = st.text_area(
-            "اكتب طلبك بكلماتك",
-            height=110, max_chars=2000, label_visibility="collapsed",
-            placeholder="مثال: أريد برنامجاً لتسيير مقهى (الطلبات والمخزون والمبيعات)",
-        )
-        go = st.form_submit_button("نفّذ لي", type="primary")
-    if go:
-        try:
-            with st.spinner("جارٍ تحليل طلبك وتجهيز الخطة..."):
-                result = run_autopilot(company, brief, actor=CurrentUser.get_username())
-            st.session_state["autopilot_result"] = result
-            invalidate_task_caches()
-            get_dashboard_data.clear()
-        except (ValueError, ValidationError, PermissionDenied, LookupError) as exc:
-            st.warning(str(exc))
-    result = st.session_state.get("autopilot_result")
-    if result:
-        for line in describe_result(result):
-            st.write(line)
-        report = build_report(result)
-        st.download_button("تحميل الخطة الكاملة", report.encode("utf-8"),
-                           file_name="plan.md", mime="text/markdown")
-        for draft in result["deliverables"]:
-            with st.expander(draft["capability_name"], expanded=True):
-                st.markdown(draft["content"])
-        if result["tasks"]:
-            with st.expander("خطة التنفيذ حسب الوكلاء", expanded=True):
-                for task in result["tasks"]:
-                    st.markdown(f"**{task['agent_name']}**")
-                    st.markdown(task["description"])
-        if result["questions"]:
-            with st.expander("أسئلة تحسّن النتيجة (اختيارية)"):
-                for question in result["questions"]:
-                    st.markdown(f"- {question}")
-        for warning in result["warnings"]:
-            st.caption(warning)
+    st.subheader("مساعدك")
+    st.caption("اكتب أمراً محلياً مثل «أنشئ مهمة متابعة العملاء»، «اعرض مهامي»، أو «نفذ لي برنامج مقهى».")
+    if "chat_messages" not in st.session_state:
+        st.session_state["chat_messages"] = []
+
+    for message in st.session_state["chat_messages"]:
+        with st.chat_message(message["role"]):
+            st.markdown(message["content"])
+
+    prompt = st.chat_input(
+        "أعطني أمراً...",
+        submit_mode="disable",
+        key="aicos_chat_input",
+    )
+    if prompt:
+        st.session_state["chat_messages"].append({"role": "user", "content": prompt})
+        with st.chat_message("user"):
+            st.markdown(prompt)
+        with st.chat_message("assistant", avatar=":material/smart_toy:"):
+            with st.status(":shimmer[أفهم الأمر وأجهز النتيجة]", type="compact") as status:
+                try:
+                    outcome = run_chat_command(
+                        company, prompt, actor=CurrentUser.get_username()
+                    )
+                    status.update(label="اكتملت المهمة", state="complete")
+                except (ValueError, ValidationError, PermissionDenied, LookupError) as exc:
+                    status.update(label="تعذر تنفيذ الأمر", state="error")
+                    st.error(str(exc))
+                    outcome = None
+
+            if outcome:
+                st.markdown(outcome["summary"])
+                if outcome["intent"] == "execute_request":
+                    result = outcome["result"]
+                    invalidate_task_caches()
+                    get_dashboard_data.clear()
+                    for line in describe_result(result):
+                        st.markdown(line)
+                    report = build_report(result)
+                    st.download_button(
+                        "تحميل الخطة الكاملة",
+                        report.encode("utf-8"),
+                        file_name="plan.md",
+                        mime="text/markdown",
+                        key=f"chat_report_{len(st.session_state['chat_messages'])}",
+                    )
+                    for draft in result["deliverables"]:
+                        with st.expander(draft["capability_name"]):
+                            st.markdown(draft["content"])
+                    for warning in result["warnings"]:
+                        st.caption(warning)
+                elif outcome["intent"].startswith("search_"):
+                    rows = outcome["rows"]
+                    if rows:
+                        st.dataframe(rows, width="stretch", hide_index=True)
+                    else:
+                        st.info("لا توجد نتائج مطابقة.")
+                elif outcome["intent"] in ("create_client", "create_project", "create_task"):
+                    invalidate_task_caches()
+                    get_dashboard_data.clear()
+                    st.json(outcome["row"])
+
+        response_text = outcome["summary"] if outcome else "تعذر تنفيذ الأمر."
+        st.session_state["chat_messages"].append({
+            "role": "assistant",
+            "content": response_text,
+        })
 
 
 def page_dashboard(company: Company) -> None:
@@ -363,7 +393,10 @@ def page_agents(company: Company) -> None:
 
 def page_role_agents(company: Company) -> None:
     st.header("مركز الوكلاء السبعة")
-    st.caption("اختر دوراً واكتب المهمة للحصول على خطة عمل منظمة. النسخة الحالية محلية وقائمة على قواعد وقوالب، وليست نماذج LLM مستقلة.")
+    st.caption(
+        "اختر دوراً واكتب المهمة للحصول على خطة منظمة. الافتراضي محلي ومجاني؛ "
+        "إذا كان مزود مجاني مضبوطاً، يُستخدم فقط لصياغة المسودة ويسبقها الرجوع للقواعد المحلية عند الفشل."
+    )
     st.subheader("الوكلاء السبعة")
     agent_cards = list_role_agents(company.settings.db_path)
     card_rows = st.columns(3)
