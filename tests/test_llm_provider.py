@@ -237,3 +237,82 @@ def test_llm_check_without_a_provider_explains_how_to_enable(tmp_path, monkeypat
     monkeypatch.delenv("AICOS_LLM_PROVIDER", raising=False)
     assert cli.main(["llm-check"]) == 0
     assert "AICOS_LLM_PROVIDER" in capsys.readouterr().out
+
+
+# ---- multi-provider failover ----
+from core.llm_provider import FailoverProvider  # noqa: E402
+
+
+class _Stub:
+    def __init__(self, name, error=None):
+        self.name, self.model, self.error, self.calls = name, "m", error, 0
+
+    def generate(self, brief):
+        self.calls += 1
+        if self.error:
+            raise self.error
+        return {**_GOOD, "from": self.name}
+
+
+class _Clock:
+    now = 0.0
+
+    def __call__(self):
+        return self.now
+
+
+def test_failover_moves_to_next_provider_with_same_brief():
+    a = _Stub("groq", ProviderError("quota", status=429, retry_after=120))
+    b = _Stub("gemini")
+    fo = FailoverProvider([a, b], clock=_Clock())
+    out = fo.generate("brief")
+    assert out["from"] == "gemini" and fo.name == "gemini"
+    assert fo.attempts[0]["provider"] == "groq" and fo.attempts[0]["status"] == 429
+
+
+def test_failover_resumes_primary_after_cooldown():
+    clock = _Clock()
+    a = _Stub("groq", ProviderError("quota", status=429, retry_after=120))
+    b = _Stub("gemini")
+    fo = FailoverProvider([a, b], clock=clock)
+    fo.generate("x")
+    fo.generate("x")
+    assert a.calls == 1  # parked, not retried during the cooldown
+    assert fo.available() == ["gemini"]
+    clock.now = 121.0
+    a.error = None
+    assert fo.generate("x")["from"] == "groq"
+
+
+def test_failover_all_down_raises_and_auth_error_parks_long():
+    clock = _Clock()
+    a = _Stub("groq", ProviderError("bad key", status=403))
+    b = _Stub("gemini", ProviderError("down", status=503))
+    fo = FailoverProvider([a, b], clock=clock)
+    try:
+        fo.generate("x")
+    except ProviderError:
+        pass
+    else:
+        raise AssertionError("expected ProviderError")
+    try:
+        fo.generate("x")
+    except ProviderError as exc:
+        assert "انتظار" in str(exc)
+    clock.now = 31.0
+    assert fo.available() == ["gemini"]  # transient recovers, bad key stays parked
+
+
+def test_env_comma_list_builds_failover(monkeypatch):
+    monkeypatch.setenv("AICOS_LLM_PROVIDER", "groq,gemini")
+    monkeypatch.setenv("AICOS_LLM_API_KEY_GROQ", "k1")
+    monkeypatch.setenv("AICOS_LLM_API_KEY_GEMINI", "k2")
+    fo = get_provider()
+    assert isinstance(fo, FailoverProvider) and fo.available() == ["groq", "gemini"]
+    monkeypatch.delenv("AICOS_LLM_API_KEY_GEMINI")
+    try:
+        get_provider()
+    except ProviderError as exc:
+        assert "GEMINI" in str(exc)
+    else:
+        raise AssertionError("expected ProviderError")
