@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import json
 import os
+import threading
+import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
@@ -35,7 +37,17 @@ DEFAULT_TIMEOUT = 20.0
 
 
 class ProviderError(RuntimeError):
-    """Safe-to-display provider failure; never contains credentials or raw payloads."""
+    """Safe-to-display provider failure; never contains credentials or raw payloads.
+
+    ``status`` is the HTTP status when there was one; ``retry_after`` is the
+    provider's own hint (seconds) for when its quota or rate limit renews.
+    """
+
+    def __init__(self, message: str = "", *, status: int | None = None,
+                 retry_after: float | None = None):
+        super().__init__(message)
+        self.status = status
+        self.retry_after = retry_after
 
 
 class Provider(Protocol):
@@ -54,6 +66,8 @@ class ProviderConfig:
 
     @classmethod
     def from_env(cls) -> "ProviderConfig":
+        if "," in os.environ.get("AICOS_LLM_PROVIDER", ""):
+            raise ProviderError("عدة مزودين مضبوطين: استخدم get_provider() بدل ProviderConfig.")
         provider = os.environ.get("AICOS_LLM_PROVIDER", "offline").strip().lower()
         model = os.environ.get("AICOS_LLM_MODEL", "").strip()
         if not model:
@@ -105,6 +119,15 @@ def _http_error_message(code: int) -> str:
     if code >= 500:
         return "خدمة المزود غير متاحة مؤقتاً؛ حاول لاحقاً."
     return f"رفض المزود الطلب (رمز {code})."
+
+
+def _retry_after(exc: urllib.error.HTTPError) -> float | None:
+    """Seconds from a numeric Retry-After header, else None."""
+    try:
+        value = float(exc.headers.get("Retry-After", "")) if exc.headers else None
+    except (TypeError, ValueError):
+        return None
+    return value if value is not None and value >= 0 else None
 
 
 def _extract_json(content: str) -> Any:
@@ -175,7 +198,8 @@ class OpenAIProvider:
         except ProviderError:
             raise
         except urllib.error.HTTPError as exc:
-            raise ProviderError(_http_error_message(exc.code)) from None
+            raise ProviderError(_http_error_message(exc.code), status=exc.code,
+                                retry_after=_retry_after(exc)) from None
         except (urllib.error.URLError, TimeoutError):
             raise ProviderError("تعذر الاتصال بمزود LLM أو انتهت مهلة الاتصال.") from None
         except (urllib.error.HTTPError, KeyError, IndexError, TypeError,
@@ -211,7 +235,98 @@ def validate_output(value: Any) -> dict[str, Any]:
     return result
 
 
+MAX_COOLDOWN = 3600.0
+DEFAULT_RATE_COOLDOWN = 60.0
+TRANSIENT_COOLDOWN = 30.0
+AUTH_COOLDOWN = 3600.0
+
+
+class FailoverProvider:
+    """Try providers in priority order, skipping ones that are cooling down.
+
+    When a provider reports its quota is exhausted (429), is down, or rejects
+    the key, it is parked until its own Retry-After (or a conservative default)
+    has passed, and the SAME brief is sent to the next provider, so no context
+    is lost. Once the cooldown ends the provider becomes first choice again, so
+    it resumes automatically after the free quota renews. Quotas are never
+    guessed: only the provider's real responses drive the cooldowns.
+    """
+
+    def __init__(self, providers: list[Provider], clock=time.monotonic):
+        if not providers:
+            raise ProviderError("لا يوجد أي مزود مضبوط.")
+        self._providers = list(providers)
+        self._clock = clock
+        self._until: dict[int, float] = {}
+        self._lock = threading.Lock()
+        self.name = providers[0].name
+        self.model = providers[0].model
+        self.attempts: list[dict[str, Any]] = []
+
+    def available(self) -> list[str]:
+        now = self._clock()
+        with self._lock:
+            return [p.name for i, p in enumerate(self._providers)
+                    if self._until.get(i, 0.0) <= now]
+
+    def _park(self, index: int, error: ProviderError) -> None:
+        status = error.status
+        if status == 429:
+            seconds = error.retry_after if error.retry_after is not None else DEFAULT_RATE_COOLDOWN
+        elif status in (401, 403):
+            seconds = AUTH_COOLDOWN
+        else:
+            seconds = error.retry_after if error.retry_after is not None else TRANSIENT_COOLDOWN
+        with self._lock:
+            self._until[index] = self._clock() + min(max(seconds, 1.0), MAX_COOLDOWN)
+
+    def generate(self, brief: str) -> dict[str, Any]:
+        self.attempts = []
+        now = self._clock()
+        with self._lock:
+            order = [i for i in range(len(self._providers)) if self._until.get(i, 0.0) <= now]
+        if not order:
+            raise ProviderError("كل المزودين في فترة انتظار (الحصة مستنفدة)؛ سيُعاد المحاولة تلقائياً لاحقاً.")
+        last: ProviderError | None = None
+        for i in order:
+            provider = self._providers[i]
+            try:
+                output = provider.generate(brief)
+            except ProviderError as exc:
+                self._park(i, exc)
+                self.attempts.append({"provider": provider.name, "error": str(exc),
+                                      "status": exc.status})
+                last = exc
+                continue
+            self.name, self.model = provider.name, provider.model
+            return output
+        raise ProviderError("فشل كل المزودين المتاحين: " + str(last))
+
+
+def _multi_provider_from_env(names: list[str]) -> Provider:
+    try:
+        timeout = float(os.environ.get("AICOS_LLM_TIMEOUT", str(DEFAULT_TIMEOUT)))
+    except ValueError:
+        timeout = DEFAULT_TIMEOUT
+    providers: list[Provider] = []
+    for name in names:
+        if name not in REMOTE_PROVIDERS:
+            raise ProviderError("مزود LLM المحدد غير مدعوم.")
+        suffix = name.upper()
+        key = os.environ.get(f"AICOS_LLM_API_KEY_{suffix}", "").strip()
+        if not key:
+            raise ProviderError(f"مفتاح {name} غير مضبوط (AICOS_LLM_API_KEY_{suffix}).")
+        model = os.environ.get(f"AICOS_LLM_MODEL_{suffix}", "").strip() or None
+        providers.append(OpenAIProvider(key, model, timeout, provider=name))
+    return FailoverProvider(providers)
+
+
 def get_provider(config: ProviderConfig | None = None) -> Provider:
+    if config is None:
+        names = [n.strip().lower()
+                 for n in os.environ.get("AICOS_LLM_PROVIDER", "").split(",") if n.strip()]
+        if len(names) > 1:
+            return _multi_provider_from_env(list(dict.fromkeys(names)))
     config = config or ProviderConfig.from_env()
     if config.provider == "offline":
         return OfflineProvider()
@@ -250,6 +365,8 @@ def create_supervised_plan(brief: str, provider: Provider | None = None) -> dict
             "واعتمادها بشرياً. لا ينفذ هذا المسار أدوات أو تغييرات خارجية أو مالية."
         ),
     }
+    if getattr(selected, "attempts", None):
+        result["failed_attempts"] = list(selected.attempts)
     if fallback_reason:
         result["fallback_reason"] = fallback_reason
         result["requested_provider"] = selected_name
