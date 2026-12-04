@@ -204,7 +204,7 @@ python cli.py serve
 | `core/agent_center.py` | تجميع مؤشرات وكلاء الأدوار |
 | `core/invoice.py` | توليد فواتير HTML عربية |
 | `core/backup.py` | النسخ الاحتياطي |
-| `ai/` | تعريفات الوكلاء السبعة |
+| `core/ai_agents.py` | تعريفات الوكلاء السبعة |
 | `tests/` | الاختبارات الآلية |
 | `.github/workflows/` | التحقق الآلي عبر GitHub Actions |
 
